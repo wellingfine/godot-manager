@@ -1,8 +1,10 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 
 namespace GodotManager;
 
@@ -82,10 +84,40 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow();
+            // 在 UI 线程捕获 Dispatcher，后台收到「再次启动」请求时把窗口恢复并置前。
+            SingleInstance.StartActivationServer(Dispatcher.UIThread, BringMainWindowToFront);
         }
 
         // ViewModel 构造时 Current 可能尚未就绪，这里再应用一次保存的主题。
         ApplyThemeCore(_darkTheme);
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void BringMainWindowToFront()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop ||
+            desktop.MainWindow is not { } window)
+        {
+            return;
+        }
+
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
+
+        // Windows 有前台锁定：拿到原生句柄再恢复并置前一次，确保二次启动后窗口在最前面。
+        if (System.OperatingSystem.IsWindows() &&
+            window.TryGetPlatformHandle()?.Handle is { } handle && handle != 0)
+        {
+            SingleInstance.FocusExistingWindow(handle);
+        }
     }
 }

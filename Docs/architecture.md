@@ -34,7 +34,7 @@ flowchart TD
 
 ```text
 GodotManager/
-├─ Program.cs                 入口、AppBuilder 配置
+├─ Program.cs                 入口、单实例守护、AppBuilder 配置
 ├─ App.axaml(.cs)             应用资源（FluentTheme、Godot 蓝主配色、全局样式）、生命周期
 ├─ MainWindow.axaml(.cs)      主界面、平台交互、双击启动、设置按钮
 ├─ SettingsWindow.axaml(.cs)  设置弹窗（语言 / 安装目录 / 安装包策略）
@@ -85,7 +85,7 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 
 ## 数据流
 
-1. **启动**：`Program.Main` → `App` → `MainWindow` 构造 VM → VM 构造时读取 `state.json`、清理过期安装包、扫描安装目录并写入记录 → `LoadReleasesAsync()` 先读 `releases-cache.json`，缓存有效（默认 2 天内）则直接加载，否则联网拉取。
+1. **启动**：`Program.Main` 先用命名 Mutex 判重，非首个实例通过命名管道让已有窗口恢复并置前后退出（已有实例保持运行，Windows 下还会移交前台权限）；首个实例 → `App` → `MainWindow` 构造 VM（并在 UI 线程启动激活请求监听）→ VM 构造时读取 `state.json`、清理过期安装包、扫描安装目录并写入记录 → `LoadReleasesAsync()` 先读 `releases-cache.json`，缓存有效（默认 2 天内）则直接加载，否则联网拉取。
 2. **在线列表 / 刷新**：联网时 `FetchAsync()` 拿 HTML → `Parse()` 得到 `GodotRelease` 列表 → **成功后写入缓存** → `SetReleases()` 重建 tab 并筛选 → `FilteredReleases` 绑定 ListBox。点刷新图标会强制联网；若距上次「刷新触发的联网」不足 30 秒，则不发请求，直接从本地缓存重新解析。联网失败时回退到本地缓存（忽略过期），保证列表可用。
 3. **下载安装**：先定平台与是否解压——主按钮传 `PlatformService.Current` 且 `extract=true`，下拉项传所点平台且 `extract=false` → `DownloadLinkService.GetDownloadUrlAsync()` 抓版本页按钮 href → `DownloadAsync()` 写入 `<安装目录>\downloads\*.zip`。`extract=true` 时：重复判断按「版本 + 类型 + 平台」比对（旧记录的 `Platform` 为空时从安装路径推断：`Godot_mono.app` → macOS、含 `linux` → Linux、其余 → Windows，避免本机 Windows 版挡住同版本 macOS 包），通过后才 `Install()` 按目标平台生成版本目录名（如 `Godot_v4.4.1-stable_mono_win64`）、解压并定位主程序，记录里写入 `Platform` 与带平台后缀的 `Id`（同一版本可装多个平台）→ 追加 `InstalledVersion` 并保存 → 按设置窗口里的安装包策略决定是否删除 zip（默认保留 30 天；取消或失败始终删除残缺文件）。`extract=false` 时：跳过重复判断，zip 始终保留，状态栏显示 `StatusDownloadedOnly` 提示保存位置，不解压、不写已安装记录。
 4. **扫描已有版本**：遍历安装目录的一级子目录（跳过 `downloads`），用 `GodotNameRegex` 从目录名 / 可执行文件名的平台后缀反推目标系统，按该平台规则找主程序；目录名不规范时依次尝试三种平台。根目录直接放的可执行文件也识别。按路径去重，UI 只显示位于当前安装目录下的记录，并显示平台标签。
