@@ -43,6 +43,8 @@ public sealed class LocalizationService : ObservableObject
     }
 
     public string AppTitle => T(nameof(AppTitle));
+    public string TrayShowWindow => T(nameof(TrayShowWindow));
+    public string TrayExit => T(nameof(TrayExit));
     public string AvailableLabel => T(nameof(AvailableLabel));
     public string DownloadExtract => T(nameof(DownloadExtract));
     public string NoSelection => T(nameof(NoSelection));
@@ -98,6 +100,8 @@ public sealed class LocalizationService : ObservableObject
     private static readonly Dictionary<string, string> Zh = new()
     {
         ["AppTitle"] = "Godot 版本管理器",
+        ["TrayShowWindow"] = "显示主窗口",
+        ["TrayExit"] = "退出",
         ["SubtitlePrefix"] = "数据来自 ",
         ["SubtitleSuffix"] = "，下载解压后即可直接启动",
         ["OpenFolderTooltip"] = "点击在文件浏览器中打开",
@@ -192,6 +196,8 @@ public sealed class LocalizationService : ObservableObject
     private static readonly Dictionary<string, string> En = new()
     {
         ["AppTitle"] = "Godot Version Manager",
+        ["TrayShowWindow"] = "Show main window",
+        ["TrayExit"] = "Exit",
         ["SubtitlePrefix"] = "Releases from ",
         ["SubtitleSuffix"] = " — download, extract and launch",
         ["OpenFolderTooltip"] = "Click to open in your file manager",

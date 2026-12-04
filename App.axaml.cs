@@ -1,16 +1,24 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using GodotManager.Services;
 
 namespace GodotManager;
 
 public partial class App : Application
 {
     private static bool _darkTheme;
+    private bool _isExiting;
+    private TrayIcon? _trayIcon;
+    private NativeMenuItem? _showWindowItem;
+    private NativeMenuItem? _exitItem;
 
     private static readonly (string Key, string Light, string Dark)[] Palette =
     {
@@ -83,7 +91,12 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow();
+            // 主窗口隐藏后仍要继续运行，只有托盘菜单的「退出」才会结束进程。
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var mainWindow = new MainWindow();
+            mainWindow.Closing += MainWindow_Closing;
+            desktop.MainWindow = mainWindow;
+            CreateTrayIcon();
             // 在 UI 线程捕获 Dispatcher，后台收到「再次启动」请求时把窗口恢复并置前。
             SingleInstance.StartActivationServer(Dispatcher.UIThread, BringMainWindowToFront);
         }
@@ -118,6 +131,67 @@ public partial class App : Application
             window.TryGetPlatformHandle()?.Handle is { } handle && handle != 0)
         {
             SingleInstance.FocusExistingWindow(handle);
+        }
+    }
+
+    /// <summary>点关闭按钮只隐藏窗口，进程留在托盘继续运行；系统关机或主动退出时才真正关闭。</summary>
+    private void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_isExiting ||
+            e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        if (sender is Window window)
+        {
+            window.Hide();
+        }
+    }
+
+    private void CreateTrayIcon()
+    {
+        _showWindowItem = new NativeMenuItem();
+        _showWindowItem.Click += (_, _) => BringMainWindowToFront();
+        _exitItem = new NativeMenuItem();
+        _exitItem.Click += (_, _) => ExitApplication();
+
+        using var iconStream = AssetLoader.Open(new Uri("avares://GodotManager/Assets/Icon.png"));
+        _trayIcon = new TrayIcon
+        {
+            Icon = new WindowIcon(new Bitmap(iconStream)),
+            Menu = new NativeMenu
+            {
+                Items = { _showWindowItem, new NativeMenuItemSeparator(), _exitItem }
+            }
+        };
+        _trayIcon.Clicked += (_, _) => BringMainWindowToFront();
+        TrayIcon.SetIcons(this, new TrayIcons { _trayIcon });
+
+        LocalizationService.Instance.LanguageChanged += (_, _) => ApplyTrayText();
+        ApplyTrayText();
+    }
+
+    private void ApplyTrayText()
+    {
+        if (_trayIcon is null || _showWindowItem is null || _exitItem is null)
+        {
+            return;
+        }
+
+        var l = LocalizationService.Instance;
+        _trayIcon.ToolTipText = l.AppTitle;
+        _showWindowItem.Header = l.TrayShowWindow;
+        _exitItem.Header = l.TrayExit;
+    }
+
+    private void ExitApplication()
+    {
+        _isExiting = true;
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.TryShutdown(0);
         }
     }
 }
