@@ -1,9 +1,10 @@
 using System;
 using System.Text.Json.Serialization;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GodotManager.Models;
 
-public sealed class InstalledVersion
+public sealed class InstalledVersion : ObservableObject
 {
     public string Id { get; set; } = string.Empty;
     public string Version { get; set; } = string.Empty;
@@ -14,6 +15,16 @@ public sealed class InstalledVersion
     public string ExecutablePath { get; set; } = string.Empty;
     public string InstallDirectory { get; set; } = string.Empty;
     public DateTime InstalledAt { get; set; }
+
+    private bool _isDefault;
+
+    /// <summary>运行态星标标记，由 AppState.DefaultVersionId 同步，不写入 state.json。</summary>
+    [JsonIgnore]
+    public bool IsDefault
+    {
+        get => _isDefault;
+        set => SetProperty(ref _isDefault, value);
+    }
 
     [JsonIgnore]
     public string DisplayName => string.IsNullOrEmpty(Version)

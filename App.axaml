@@ -27,7 +27,8 @@
     <Application.Styles>
         <FluentTheme />
 
-        <Style Selector="Window">
+        <!-- 只作用于自己的窗口：托盘右键菜单由 Avalonia 内部的 Window 承载，全局 Window 样式会污染弹窗 -->
+        <Style Selector="Window.appWindow">
             <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         </Style>
@@ -201,9 +202,14 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
         </Style>
 
-        <!-- 版本类型菜单：保留原生内边距与勾选图标，宽度与按钮接近 -->
+        <!-- 下拉菜单与托盘右键菜单都是 Fluent 的 MenuFlyoutPresenter，统一成应用卡片外观 -->
         <Style Selector="MenuFlyoutPresenter">
             <Setter Property="MinWidth" Value="220" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
 
 
@@ -290,6 +296,21 @@
         </Style>
         <Style Selector="Button.link:pointerover">
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+
+        <!-- 已安装列表的闪电按钮：始终可见，已设为直达版本的行用强调色实心闪电 -->
+        <Style Selector="Button.bolt">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.bolt:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SubtleBrush}" />
         </Style>
 
         <!-- 版本行内的新闻按钮：hover 时才出现，但始终占位避免行跳动 -->

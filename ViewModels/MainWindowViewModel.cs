@@ -37,6 +37,21 @@ public partial class MainWindowViewModel : ObservableObject
     public string FilteredCountText => L.F("FilteredCount", FilteredReleases.Count);
     public string InstalledCountText => L.F("InstalledCount", Installed.Count);
 
+    /// <summary>直达版本变更时通知托盘菜单刷新。</summary>
+    public event EventHandler? DefaultVersionChanged;
+
+    /// <summary>当前唯一的直达版本，未设置时为 null。</summary>
+    public InstalledVersion? DefaultVersion => Installed.FirstOrDefault(item => item.IsDefault);
+
+    public string DefaultVersionText => DefaultVersion is { } version
+        ? L.F("DefaultVersionCurrent", version.DisplayName)
+        : L.T("DefaultVersionNone");
+
+    /// <summary>右下角纯文字的悬停提示。</summary>
+    public string DefaultVersionHint => DefaultVersion is { } version
+        ? L.F("OpenDirectVersion", version.DisplayName)
+        : L.T("DefaultVersionNone");
+
     public string ChannelSummaryText
     {
         get
@@ -110,7 +125,6 @@ public partial class MainWindowViewModel : ObservableObject
         _showBeta = _stateService.State.ShowBeta;
         _showDev = _stateService.State.ShowDev;
         _showAlpha = _stateService.State.ShowAlpha;
-        Status = L.T("StatusReady");
 
         MajorGroups.Add(new MajorGroup(L.T("TabAll"), null));
         if (_stateService.State.SelectedMajor is int major)
@@ -145,6 +159,8 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(InstalledCountText));
         OnPropertyChanged(nameof(ChannelSummaryText));
         OnPropertyChanged(nameof(SelectedSummaryText));
+        OnPropertyChanged(nameof(DefaultVersionText));
+        OnPropertyChanged(nameof(DefaultVersionHint));
         RefreshInstalled();
         Status = L.T("StatusSettingsSaved");
     }
@@ -325,7 +341,33 @@ public partial class MainWindowViewModel : ObservableObject
             SelectedInstalled = Installed[0];
         }
 
+        SyncDefaultVersion();
         _stateService.Save();
+    }
+
+    /// <summary>按 state.json 里的 DefaultVersionId 刷新每行星标；版本不存在时自动清除星标。</summary>
+    private void SyncDefaultVersion()
+    {
+        var id = _stateService.State.DefaultVersionId;
+        InstalledVersion? match = null;
+        if (!string.IsNullOrEmpty(id))
+        {
+            match = Installed.FirstOrDefault(item =>
+                string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (match is null)
+            {
+                _stateService.State.DefaultVersionId = null;
+            }
+        }
+
+        foreach (var item in Installed)
+        {
+            item.IsDefault = ReferenceEquals(item, match);
+        }
+
+        OnPropertyChanged(nameof(DefaultVersionText));
+        OnPropertyChanged(nameof(DefaultVersionHint));
+        DefaultVersionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static bool PathsEqual(string left, string right) =>
@@ -355,11 +397,10 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         // 旧版本生成的缓存没有公告链接，直接联网重抓一次把它升级；联网失败时仍会回退到旧缓存。
-        if (TryLoadFromCache(out var cached, out var cachedAt) &&
+        if (TryLoadFromCache(out var cached, out _) &&
             cached.Any(release => !string.IsNullOrEmpty(release.NewsUrl)))
         {
             SetReleases(cached);
-            Status = L.F("StatusCached", cached.Count, cachedAt) + AppendCleanupStatus();
             return;
         }
 
@@ -393,7 +434,12 @@ public partial class MainWindowViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            Status = L.T("StatusLoading");
+            // 启动时的首次加载是后台行为，不往左下角状态栏写提示；只有手动刷新才反馈。
+            if (fromRefresh)
+            {
+                Status = L.T("StatusLoading");
+            }
+
             var releases = await GodotArchiveService.FetchAsync();
             if (fromRefresh)
             {
@@ -402,16 +448,22 @@ public partial class MainWindowViewModel : ObservableObject
 
             _cacheService.Save(releases);
             SetReleases(releases);
-            Status = L.F("StatusFetched", releases.Count) + AppendCleanupStatus();
+            if (fromRefresh)
+            {
+                Status = L.F("StatusFetched", releases.Count) + AppendCleanupStatus();
+            }
         }
         catch (Exception exception)
         {
             if (TryLoadFromCache(out var cached, out var cachedAt, ignoreExpiration: true))
             {
                 SetReleases(cached);
-                Status = L.F("StatusOfflineFallback", exception.Message, cached.Count, cachedAt);
+                if (fromRefresh)
+                {
+                    Status = L.F("StatusOfflineFallback", exception.Message, cached.Count, cachedAt);
+                }
             }
-            else
+            else if (fromRefresh)
             {
                 Status = L.F("StatusFetchFailed", exception.Message);
             }
@@ -640,17 +692,15 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (target.TargetPlatform != PlatformService.Current)
-        {
-            Status = L.F("StatusPlatformMismatch", target.PlatformText,
-                PlatformService.GetDisplayName(PlatformService.Current));
-            return;
-        }
+        TryLaunch(target);
+    }
 
-        if (!File.Exists(target.ExecutablePath))
+    /// <summary>自动启动与手动启动共用同一套校验；启动结果不写左下角状态栏。</summary>
+    private bool TryLaunch(InstalledVersion target)
+    {
+        if (target.TargetPlatform != PlatformService.Current || !File.Exists(target.ExecutablePath))
         {
-            Status = L.F("StatusExeMissing", target.DisplayName);
-            return;
+            return false;
         }
 
         try
@@ -661,8 +711,7 @@ public partial class MainWindowViewModel : ObservableObject
                 var app = Directory.EnumerateDirectories(target.InstallDirectory, "*.app").FirstOrDefault();
                 if (app is null)
                 {
-                    Status = L.F("StatusExeMissing", target.DisplayName);
-                    return;
+                    return false;
                 }
 
                 var open = new ProcessStartInfo("open") { UseShellExecute = false };
@@ -679,12 +728,44 @@ public partial class MainWindowViewModel : ObservableObject
                 });
             }
 
-            Status = L.F("StatusLaunched", target.DisplayName);
+            return true;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            Status = L.F("StatusLaunchFailed", exception.Message);
+            return false;
         }
+    }
+
+    /// <summary>托盘菜单：启动直达版本，不必重新打开主窗口。</summary>
+    public void LaunchDefaultVersion()
+    {
+        if (DefaultVersion is not { } target)
+        {
+            return;
+        }
+
+        Launch(target);
+    }
+
+    /// <summary>App 启动时调用：有直达版本就启动并收进托盘，启动失败则保留主窗口。</summary>
+    public bool TryAutoLaunchDefault() =>
+        DefaultVersion is { } target && TryLaunch(target);
+
+    /// <summary>星标唯一：点另一个版本会替换旧的，再点同一个则取消；状态不再写入左下角状态栏。</summary>
+    [RelayCommand]
+    private void ToggleDefaultVersion(InstalledVersion? version)
+    {
+        if (version is null)
+        {
+            return;
+        }
+
+        SelectedInstalled = version;
+        var wasDefault = string.Equals(_stateService.State.DefaultVersionId, version.Id,
+            StringComparison.OrdinalIgnoreCase);
+        _stateService.State.DefaultVersionId = wasDefault ? null : version.Id;
+        _stateService.Save();
+        SyncDefaultVersion();
     }
 
     [RelayCommand]

@@ -3,6 +3,7 @@
         xmlns:vm="clr-namespace:GodotManager.ViewModels"
         x:Class="GodotManager.SettingsWindow"
         x:DataType="vm:MainWindowViewModel"
+        Classes="appWindow"
         Title="{Binding L.SettingsTitle}"
         Width="460"
         SizeToContent="Height"

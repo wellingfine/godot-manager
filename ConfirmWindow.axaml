@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="GodotManager.ConfirmWindow"
+        Classes="appWindow"
         Title="确认"
         Width="420"
         SizeToContent="Height"

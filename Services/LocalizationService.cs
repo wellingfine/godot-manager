@@ -45,6 +45,7 @@ public sealed class LocalizationService : ObservableObject
     public string AppTitle => T(nameof(AppTitle));
     public string TrayShowWindow => T(nameof(TrayShowWindow));
     public string TrayExit => T(nameof(TrayExit));
+    public string DefaultVersionTooltip => T(nameof(DefaultVersionTooltip));
     public string AvailableLabel => T(nameof(AvailableLabel));
     public string DownloadExtract => T(nameof(DownloadExtract));
     public string NoSelection => T(nameof(NoSelection));
@@ -102,6 +103,12 @@ public sealed class LocalizationService : ObservableObject
         ["AppTitle"] = "Godot 版本管理器",
         ["TrayShowWindow"] = "显示主窗口",
         ["TrayExit"] = "退出",
+        ["DefaultVersionTooltip"] = "下次启动时直达该版本",
+        ["DefaultVersionCurrent"] = "当前直达版本：{0}",
+        ["DefaultVersionNone"] = "尚未设置直达版本",
+        ["OpenDirectVersion"] = "打开直达 {0} 版本",
+        ["TrayLaunchDefault"] = "启动直达版本 {0}",
+        ["TrayLaunchDefaultEmpty"] = "启动直达版本（未设置）",
         ["SubtitlePrefix"] = "数据来自 ",
         ["SubtitleSuffix"] = "，下载解压后即可直接启动",
         ["OpenFolderTooltip"] = "点击在文件浏览器中打开",
@@ -198,6 +205,12 @@ public sealed class LocalizationService : ObservableObject
         ["AppTitle"] = "Godot Version Manager",
         ["TrayShowWindow"] = "Show main window",
         ["TrayExit"] = "Exit",
+        ["DefaultVersionTooltip"] = "Go straight to this version on next startup",
+        ["DefaultVersionCurrent"] = "Direct version: {0}",
+        ["DefaultVersionNone"] = "No direct version set",
+        ["OpenDirectVersion"] = "Launch {0} directly",
+        ["TrayLaunchDefault"] = "Launch direct version {0}",
+        ["TrayLaunchDefaultEmpty"] = "Launch direct version (none set)",
         ["SubtitlePrefix"] = "Releases from ",
         ["SubtitleSuffix"] = " — download, extract and launch",
         ["OpenFolderTooltip"] = "Click to open in your file manager",

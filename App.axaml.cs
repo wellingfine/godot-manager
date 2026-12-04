@@ -9,6 +9,7 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using GodotManager.Services;
+using GodotManager.ViewModels;
 
 namespace GodotManager;
 
@@ -16,7 +17,10 @@ public partial class App : Application
 {
     private static bool _darkTheme;
     private bool _isExiting;
+    private MainWindowViewModel? _viewModel;
     private TrayIcon? _trayIcon;
+    private NativeMenuItem? _headerItem;
+    private NativeMenuItem? _launchDefaultItem;
     private NativeMenuItem? _showWindowItem;
     private NativeMenuItem? _exitItem;
 
@@ -96,9 +100,23 @@ public partial class App : Application
             var mainWindow = new MainWindow();
             mainWindow.Closing += MainWindow_Closing;
             desktop.MainWindow = mainWindow;
+            _viewModel = mainWindow.DataContext as MainWindowViewModel;
+            if (_viewModel is not null)
+            {
+                _viewModel.DefaultVersionChanged += (_, _) => ApplyTrayText();
+            }
+
             CreateTrayIcon();
             // 在 UI 线程捕获 Dispatcher，后台收到「再次启动」请求时把窗口恢复并置前。
             SingleInstance.StartActivationServer(Dispatcher.UIThread, BringMainWindowToFront);
+            // lifetime 会先 Show() 主窗口，排到下一轮再自动启动，成功后把窗口收进托盘。
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_viewModel?.TryAutoLaunchDefault() == true)
+                {
+                    mainWindow.Hide();
+                }
+            });
         }
 
         // ViewModel 构造时 Current 可能尚未就绪，这里再应用一次保存的主题。
@@ -150,11 +168,23 @@ public partial class App : Application
         }
     }
 
+    private const string BoltGlyph = "M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z";
+
+    private const string WindowGlyph = "M4 4h16v14H4zM4 8h16";
+    private const string ExitGlyph = "M14 4h4v16h-4M10 8l-4 4 4 4M6 12h9";
+
     private void CreateTrayIcon()
     {
-        _showWindowItem = new NativeMenuItem();
+        var muted = Color.Parse("#78859A");
+        var accent = Color.Parse("#4B6EC6");
+
+        // 标题项只展示应用名与图标，禁用态避免误点。
+        _headerItem = new NativeMenuItem { Icon = CreateAppIcon(), IsEnabled = false };
+        _launchDefaultItem = new NativeMenuItem { Icon = CreateGlyphIcon(BoltGlyph, accent, false) };
+        _launchDefaultItem.Click += (_, _) => _viewModel?.LaunchDefaultVersion();
+        _showWindowItem = new NativeMenuItem { Icon = CreateGlyphIcon(WindowGlyph, muted, true) };
         _showWindowItem.Click += (_, _) => BringMainWindowToFront();
-        _exitItem = new NativeMenuItem();
+        _exitItem = new NativeMenuItem { Icon = CreateGlyphIcon(ExitGlyph, muted, true) };
         _exitItem.Click += (_, _) => ExitApplication();
 
         using var iconStream = AssetLoader.Open(new Uri("avares://GodotManager/Assets/Icon.png"));
@@ -163,7 +193,12 @@ public partial class App : Application
             Icon = new WindowIcon(new Bitmap(iconStream)),
             Menu = new NativeMenu
             {
-                Items = { _showWindowItem, new NativeMenuItemSeparator(), _exitItem }
+                Items =
+                {
+                    _headerItem, new NativeMenuItemSeparator(),
+                    _launchDefaultItem, _showWindowItem,
+                    new NativeMenuItemSeparator(), _exitItem
+                }
             }
         };
         _trayIcon.Clicked += (_, _) => BringMainWindowToFront();
@@ -171,6 +206,31 @@ public partial class App : Application
 
         LocalizationService.Instance.LanguageChanged += (_, _) => ApplyTrayText();
         ApplyTrayText();
+    }
+
+    private static Bitmap CreateAppIcon()
+    {
+        using var stream = AssetLoader.Open(new Uri("avares://GodotManager/Assets/Icon.png"));
+        using var source = new Bitmap(stream);
+        return source.CreateScaledBitmap(new PixelSize(16, 16), BitmapInterpolationMode.HighQuality);
+    }
+
+    /// <summary>NativeMenuItem.Icon 会被转成 Image，先画成 16×16 位图避免 256px 图标撑爆菜单。</summary>
+    private static Bitmap CreateGlyphIcon(string path, Color color, bool outline)
+    {
+        var bitmap = new RenderTargetBitmap(new PixelSize(16, 16), new Vector(1, 1));
+        using var context = bitmap.CreateDrawingContext();
+        var brush = new SolidColorBrush(color);
+        var scale = 16.0 / 24.0;
+        using (context.PushTransform(new Matrix(scale, 0, 0, scale, 0, 0)))
+        {
+            context.DrawGeometry(
+                outline ? new SolidColorBrush(Colors.Transparent) : brush,
+                outline ? new Pen(brush, 2) : null,
+                StreamGeometry.Parse(path));
+        }
+
+        return bitmap;
     }
 
     private void ApplyTrayText()
@@ -181,6 +241,21 @@ public partial class App : Application
         }
 
         var l = LocalizationService.Instance;
+        var defaultVersion = _viewModel?.DefaultVersion;
+        if (_headerItem is not null)
+        {
+            _headerItem.Header = l.AppTitle;
+        }
+
+        if (_launchDefaultItem is not null)
+        {
+            _launchDefaultItem.IsVisible = defaultVersion is not null;
+            _launchDefaultItem.IsEnabled = defaultVersion is not null;
+            _launchDefaultItem.Header = defaultVersion is null
+                ? l.T("TrayLaunchDefaultEmpty")
+                : l.F("TrayLaunchDefault", defaultVersion.DisplayName);
+        }
+
         _trayIcon.ToolTipText = l.AppTitle;
         _showWindowItem.Header = l.TrayShowWindow;
         _exitItem.Header = l.TrayExit;

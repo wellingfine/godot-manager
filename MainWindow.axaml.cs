@@ -29,6 +29,9 @@ public partial class MainWindow : Window
     private Task<bool> ConfirmAsync(string title, string message) =>
         new ConfirmWindow(title, message).ShowDialog<bool>(this);
 
+    // 双击闪电按钮不要冒泡到列表的「双击即启动」，否则会误开 Godot。
+    private void Bolt_DoubleTapped(object? sender, TappedEventArgs e) => e.Handled = true;
+
     private void InstalledList_DoubleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.SelectedInstalled is not null)

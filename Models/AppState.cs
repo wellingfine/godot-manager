@@ -26,4 +26,7 @@ public sealed class AppState
     public int CacheExpirationDays { get; set; } = 2;
     public int RefreshCooldownSeconds { get; set; } = 30;
     public List<InstalledVersion> Installed { get; set; } = new();
+
+    /// <summary>星标（默认启动）版本的 Id；null 表示未设置，同一时间只允许一个。</summary>
+    public string? DefaultVersionId { get; set; }
 }

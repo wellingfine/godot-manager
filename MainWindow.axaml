@@ -7,6 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="1080" d:DesignHeight="760"
         x:Class="GodotManager.MainWindow"
         x:DataType="vm:MainWindowViewModel"
+        Classes="appWindow"
         Title="{Binding L.AppTitle}"
         Width="1080" Height="760" MinWidth="940" MinHeight="620"
         Background="{DynamicResource SurfaceBrush}">
@@ -192,6 +193,10 @@
                                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                         Command="{Binding UninstallCommand}" />
                             </Grid>
+                            <TextBlock Classes="muted" FontSize="11" TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding DefaultVersionHint}"
+                                       Text="{Binding DefaultVersionText}" />
                         </StackPanel>
 
                         <Grid>
@@ -204,11 +209,31 @@
                                      DoubleTapped="InstalledList_DoubleTapped">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type models:InstalledVersion}">
-                                        <StackPanel VerticalAlignment="Center" Spacing="4">
-                                            <TextBlock Classes="version" Text="{Binding DisplayName}"
-                                                       Foreground="{DynamicResource TextBrush}" />
-                                            <TextBlock Classes="tag" Text="{Binding DetailText}" />
-                                        </StackPanel>
+                                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
+                                                <TextBlock Classes="version" Text="{Binding DisplayName}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextBrush}" />
+                                                <TextBlock Classes="tag" Text="{Binding DetailText}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="bolt" Margin="8,0,0,0"
+                                                    DoubleTapped="Bolt_DoubleTapped"
+                                                    ToolTip.Tip="{Binding $parent[Window].DataContext.L.DefaultVersionTooltip}"
+                                                    Command="{Binding $parent[Window].DataContext.ToggleDefaultVersionCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <Grid>
+                                                    <PathIcon Width="15" Height="15" Opacity="0.4"
+                                                              IsVisible="{Binding !IsDefault}"
+                                                              Foreground="{DynamicResource MutedTextBrush}"
+                                                              Data="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z" />
+                                                    <PathIcon Width="15" Height="15"
+                                                              IsVisible="{Binding IsDefault}"
+                                                              Foreground="{DynamicResource AccentBrush}"
+                                                              Data="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z" />
+                                                </Grid>
+                                            </Button>
+                                        </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
