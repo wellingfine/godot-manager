@@ -47,8 +47,15 @@ GodotManager/
 │  ├─ InstalledVersion.cs     已安装版本记录
 │  ├─ MajorGroup.cs           竖向 tab（全部 / 4.x / 3.x ...）
 │  ├─ ReleaseCache.cs         版本列表缓存 DTO
+│  ├─ ToolInfo.cs             工具链检测结果行
+│  ├─ ModuleProject.cs        自定义 C++ 模块目录
 │  └─ AppState.cs             持久化配置结构
 ├─ Services/
+│  ├─ ToolchainService.cs     检测 git / Python / SCons / C++ 编译器
+│  ├─ SourceService.cs        源码 clone 复用 + 版本 tag 解析
+│  ├─ ModuleService.cs        模块目录校验 + custom_modules 参数组装
+│  ├─ ProcessRunner.cs        外部进程 / 日志流 / 取消（杀进程树）
+│  ├─ BuildService.cs         SCons editor 编译 + 产物定位
 │  ├─ GodotArchiveService.cs  归档页抓取解析 + GodotVersionComparer
 │  ├─ DownloadService.cs      下载直链构造 + 流式下载进度
 │  ├─ InstallService.cs       解压、扫描、安装包清理
@@ -58,7 +65,8 @@ GodotManager/
 │  ├─ AppInfo.cs              作者、仓库地址、版本号
 │  └─ AppStateService.cs      state.json 读写与容错
 └─ ViewModels/
-   └─ MainWindowViewModel.cs  全部界面状态与命令
+   ├─ MainWindowViewModel.cs       版本列表 / 下载 / 安装 / 启动的主状态机
+   └─ MainWindowViewModel.Build.cs 源码编译面板的分部状态机（同一个 VM）
 ```
 
 注意：`GodotVersionComparer`（语义化版本比较、主版本提取）定义在 `Services/GodotArchiveService.cs` 文件内，与 `GodotArchiveService` 同属 `GodotManager.Services` 命名空间，没有独立文件。
@@ -129,6 +137,25 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 - 缓存判定：`DateTime.Now - CachedAt > CacheExpirationDays` 视为过期；节流计时只统计「刷新触发的联网」，启动时的自动拉取不计入，因此启动后第一次点刷新仍会立即联网。
 - 国际化：`LocalizationService` 单例，XAML 绑定 `L.Xxx` 属性，状态栏等带参数文案用 `F(key, args)`；切换语言时通知所有字符串属性，并重建 tab / 已安装列表以刷新动态文本。搜索关键字不持久化（临时输入）；下载平台由每次点击决定（主按钮当前系统、下拉项对应平台），没有选中状态也不持久化；其余设置项全部持久化。
 - 跨平台打开：链接与目录统一走 `ShellService`；Windows 用 `UseShellExecute` 打开 URL、`explorer.exe` 打开目录，macOS 用 `open`（Finder），Linux 用 `xdg-open`；参数放 `ArgumentList`，路径含空格也安全。
+
+## 源码编译（第一阶段：只编编辑器）
+
+主界面顶部开关在「版本列表 / 源码编译」两个视图间切换（同一个 `MainWindowViewModel`，编译部分放在分部文件 `MainWindowViewModel.Build.cs`），右侧「已安装」侧栏常驻，编译成功后直接看到新版本。
+
+| 模块 | 职责 |
+| --- | --- |
+| `ToolchainService` | 同步检测 git / Python / SCons / C++ 编译器，逐项返回版本与缺失项；Windows 只找到 MinGW 时给出 `use_mingw=yes`，并决定用 `python -m SCons` 还是 PATH 上的 `scons` 启动。只检测、不自动安装 |
+| `SourceService` | 把 tag（如 `4.4.1-stable`）解析成 `GodotRelease`；`git clone --depth 1 --branch <tag>` 到 `<数据目录>\src\<tag>`，已有 `SConstruct` 的目录直接复用，不删除用户文件 |
+| `ModuleService` | 校验模块目录含 `config.py` + `SCsub`，组装 `custom_modules=<绝对路径列表>`；模块放在源码树外，避免污染工作树 |
+| `ProcessRunner` | `git` / `scons` 共用：`ArgumentList` 传参、异步逐行读 stdout/stderr、`Progress<string>` 回 UI、日志落盘 `logs\build-*.log`、取消时 `Kill(entireProcessTree: true)` |
+| `BuildService` | 拼 `scons platform=<当前系统> target=editor -jN [use_mingw=yes] [custom_modules=...]`，按退出码与 `bin/godot.<platform>.editor.*` 定位编辑器二进制 |
+| `InstallService.InstallSourceBuild` | 把产物复制成官方命名（`Godot_v<tag>_<platform>`）登记到**安装目录下的 `builds\` 子目录**，Unix 补执行权限，写入 `InstalledVersion`（`Source=SourceBuild`、`Modules`） |
+
+数据流：切到编译视图自动检测工具链 → 选版本 / 填 tag、加模块目录 → `StartBuildCommand` 依次 `ToolchainService.Detect()`（必要时重检）→ `SourceService.PrepareAsync()` → `ModuleService.BuildArgument()` → `BuildService.RunEditorAsync()` → `InstallService.InstallSourceBuild()` → 主 VM 的 `RegisterSourceBuild()` 写 `state.json` 并 `RefreshInstalled()`。`Scan()` 跳过 `downloads` 与 `builds`；自编译记录靠 `state.json` 保留（`File.Exists` 仍在），列表显示「自编译」标签。
+
+`InstalledVersion.Source` 为 `VersionSource` 枚举，`Modules` 记录本次编入的模块名；旧 `state.json` 缺字段时反序列化为 `Official`，无需迁移。`AppState` 新增 `BuildSourceDirectory` / `BuildLogDirectory` / `BuildTag` / `BuildJobs` / `BuildModuleDirectories`，由 `AppStateService` 自动序列化。macOS 源码编译产出的是裸可执行文件而非 `.app`，`TryLaunch` 在找不到 `*.app` 时回退到直接 `Process.Start`。
+
+后续阶段（暂未实现）：`target=template_release` / `template_debug` 导出模板（需与编辑器共用同一 `custom_modules`，按官方命名装到 `export_templates/<version>.stable/`）、.NET/Mono 构建（`module_mono_enabled` + `build_assemblies.py` + `GodotSharp/`）。
 
 ## 设计取舍与限制
 

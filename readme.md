@@ -20,6 +20,7 @@
 - 下载失败时状态栏上方展开详情：失败原因、下载源页面和实际文件链接（抓不到链接时会提示），两个链接都可点击用浏览器打开
 - 启动时自动扫描安装目录中已有的 Godot（含手动下载解压的版本），切换目录后立即显示
 - 已安装版本列表支持「启动」「打开目录」「卸载」，双击条目也可直接启动
+- **源码编译（第一阶段）**：主界面顶部开关切到「源码编译」，检测系统已装的 git / Python / SCons / C++ 编译器，选版本 tag、添加自定义 C++ 模块目录（`config.py` + `SCsub`），一键 `scons platform=<当前系统> target=editor` 编译；实时日志、可取消，产物改名登记到已安装列表并显示「自编译」标签，可直接启动 / 卸载。导出模板与 .NET/Mono 支持在后续阶段接入
 - 主界面与设置里的所有配置（语言、.NET 勾选、预发布类型、主版本 tab、安装目录、安装包策略）都会记住，下次打开保持一致
 - 配置与安装记录保存在 `%LOCALAPPDATA%\GodotManager\state.json`
 
@@ -54,5 +55,6 @@ dotnet run
 - 过期清理只处理 `downloads` 子目录内的 `.zip` / `.part`，安装目录里的其它文件（包括根目录下已有的 zip）不受影响
 - 版本列表缓存位于 `%LOCALAPPDATA%\GodotManager\releases-cache.json`；可在 `state.json` 调整 `CacheExpirationDays`（默认 2 天）与 `RefreshCooldownSeconds`（默认 30 秒）
 - `state.json` 中界面相关字段：`Language`（`zh` / `en`）、`UseMono`（默认 `true`）、`SelectedMajor`、`ShowStable` / `ShowRc` / `ShowBeta` / `ShowDev` / `ShowAlpha`（前三个默认 `true`）、`DeleteArchiveAfterInstall`（`false` = 保留 30 天，`true` = 下完即删）
+- 源码编译相关：源码 checkout 缓存在 `%LOCALAPPDATA%\GodotManager\src\<tag>`（已存在则复用），编译日志在 `logs\build-*.log`，产物放在安装目录的 `builds\` 子目录（避免与官网预编译包同名目录冲突）；`state.json` 另存 `BuildSourceDirectory` / `BuildLogDirectory` / `BuildTag` / `BuildJobs` / `BuildModuleDirectories`。工具链只做检测、不自动安装；源码编译固定编当前系统，不做交叉编译
 - 语言切换与设置窗口里的改动即时生效并立即写入配置，无需重启
 - 「下载并解压」左侧按钮下载当前系统版本并解压安装，下拉里点 Windows / macOS / Linux 只下载对应平台的包（x86_64 / universal / x86_64，含/不含 .NET 支持）；下拉不显示当前平台、也不改变任何状态。异平台包保存在 downloads 目录，不解压、不加入已安装列表。同一版本可分别安装多个平台，已安装列表显示平台标签。只有与当前系统一致的版本能启动
