@@ -105,6 +105,7 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(DownloadCommand))]
     [NotifyCanExecuteChangedFor(nameof(DownloadForPlatformCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelDownloadCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartBuildCommand))]
     private bool _isDownloading;
 
     public MainWindowViewModel(Func<Task<string?>> pickFolder, Func<string, string, Task<bool>> confirm)
@@ -148,6 +149,7 @@ public partial class MainWindowViewModel : ObservableObject
         _expiredDownloadsCleaned = InstallService.CleanupExpiredDownloads(
             InstallDirectory, _stateService.State.TempFileRetentionDays);
         RefreshInstalled();
+        InitializeBuild();
 
         _ = LoadReleasesCommand.ExecuteAsync(null);
     }
@@ -707,26 +709,23 @@ public partial class MainWindowViewModel : ObservableObject
         {
             if (ShellService.Current == ShellPlatform.Mac)
             {
-                // 通过 open -a 启动 app bundle，避免直接运行二进制丢失 Resources 上下文。
+                // 官方包是 .app bundle；源码编译产出的是裸可执行文件，走下面的直接启动。
                 var app = Directory.EnumerateDirectories(target.InstallDirectory, "*.app").FirstOrDefault();
-                if (app is null)
+                if (app is not null)
                 {
-                    return false;
+                    var open = new ProcessStartInfo("open") { UseShellExecute = false };
+                    open.ArgumentList.Add("-a");
+                    open.ArgumentList.Add(app);
+                    Process.Start(open);
+                    return true;
                 }
+            }
 
-                var open = new ProcessStartInfo("open") { UseShellExecute = false };
-                open.ArgumentList.Add("-a");
-                open.ArgumentList.Add(app);
-                Process.Start(open);
-            }
-            else
+            Process.Start(new ProcessStartInfo(target.ExecutablePath)
             {
-                Process.Start(new ProcessStartInfo(target.ExecutablePath)
-                {
-                    UseShellExecute = !OperatingSystem.IsLinux(),
-                    WorkingDirectory = Path.GetDirectoryName(target.ExecutablePath)
-                });
-            }
+                UseShellExecute = OperatingSystem.IsWindows(),
+                WorkingDirectory = Path.GetDirectoryName(target.ExecutablePath)
+            });
 
             return true;
         }
