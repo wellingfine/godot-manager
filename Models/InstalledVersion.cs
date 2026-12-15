@@ -1,8 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GodotManager.Models;
+
+/// <summary>版本来源：官网预编译包，或本地源码编译。</summary>
+public enum VersionSource
+{
+    Official,
+    SourceBuild
+}
 
 public sealed class InstalledVersion : ObservableObject
 {
@@ -15,6 +23,10 @@ public sealed class InstalledVersion : ObservableObject
     public string ExecutablePath { get; set; } = string.Empty;
     public string InstallDirectory { get; set; } = string.Empty;
     public DateTime InstalledAt { get; set; }
+    /// <summary>版本来源；旧记录反序列化时保持 Official。</summary>
+    public VersionSource Source { get; set; } = VersionSource.Official;
+    /// <summary>源码编译时一起编入的模块目录名，供后续阶段（模板 / Mono）复用。</summary>
+    public List<string> Modules { get; set; } = new();
 
     private bool _isDefault;
 
@@ -43,6 +55,14 @@ public sealed class InstalledVersion : ObservableObject
 
     [JsonIgnore]
     public string InstalledAtText => InstalledAt.ToString("yyyy-MM-dd HH:mm");
+
+    [JsonIgnore]
+    public bool IsSourceBuild => Source == VersionSource.SourceBuild;
+
+    [JsonIgnore]
+    public string SourceText => IsSourceBuild
+        ? GodotManager.Services.LocalizationService.Instance.T("TypeSourceBuild")
+        : string.Empty;
 
     [JsonIgnore]
     public string DetailText => $"{TypeText} · {PlatformText} · {InstalledAtText}";

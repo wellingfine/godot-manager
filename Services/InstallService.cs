@@ -11,6 +11,8 @@ namespace GodotManager.Services;
 public static class InstallService
 {
     public const string DownloadsDirectoryName = "downloads";
+    /// <summary>源码编译产物单独存放，避免与官网预编译包同名目录冲突。</summary>
+    public const string BuildsDirectoryName = "builds";
 
     // 同时匹配官方可执行文件名与版本目录名（目录名不带 .exe），platform 组用于反推目标系统。
     private static readonly Regex GodotNameRegex = new(
@@ -64,6 +66,45 @@ public static class InstallService
     }
 
     /// <summary>
+    /// 把源码编译出的编辑器二进制复制到安装目录，按官方命名规则改名，
+    /// 使 GodotNameRegex / Scan 能直接识别，并登记为「自编译」版本。
+    /// Windows 需要 .exe 后缀；Unix 补执行权限。源码目录与日志目录都不动。
+    /// </summary>
+    public static InstalledVersion InstallSourceBuild(string binaryPath, GodotRelease release,
+        string installRoot, ShellPlatform platform, IReadOnlyList<string> modules)
+    {
+        var name = Sanitize(PlatformService.GetInstallDirectoryName(release, false, platform));
+        var buildsRoot = Path.Combine(installRoot, BuildsDirectoryName);
+        Directory.CreateDirectory(buildsRoot);
+        var directory = Path.Combine(buildsRoot, name);
+        if (Directory.Exists(directory))
+        {
+            Directory.Delete(directory, true);
+        }
+
+        Directory.CreateDirectory(directory);
+        var executable = Path.Combine(directory,
+            name + (platform == ShellPlatform.Windows ? ".exe" : string.Empty));
+        File.Copy(binaryPath, executable, overwrite: true);
+        EnsureExecutable(executable);
+
+        return new InstalledVersion
+        {
+            // 与官网预编译包区分，避免 DefaultVersionId 与重复判断撞车。
+            Id = $"{release.Id}-src-{platform.ToString().ToLowerInvariant()}",
+            Version = release.Version,
+            Flavor = release.Flavor,
+            IsMono = false,
+            Platform = platform.ToString(),
+            ExecutablePath = executable,
+            InstallDirectory = directory,
+            InstalledAt = DateTime.Now,
+            Source = VersionSource.SourceBuild,
+            Modules = modules.ToList()
+        };
+    }
+
+    /// <summary>
     /// 扫描安装目录中已存在的 Godot（包括手动下载解压的版本）。
     /// 从版本目录名 / 可执行文件名的平台后缀反推目标系统，因此同一目录下混合安装的多个平台都能识别。
     /// </summary>
@@ -93,13 +134,14 @@ public static class InstallService
 
         foreach (var directory in directories)
         {
-            if (string.Equals(Path.GetFileName(directory), DownloadsDirectoryName,
-                    StringComparison.OrdinalIgnoreCase))
+            var directoryName = Path.GetFileName(directory);
+            if (string.Equals(directoryName, DownloadsDirectoryName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(directoryName, BuildsDirectoryName, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            var name = Path.GetFileName(directory);
+            var name = directoryName;
             var match = GodotNameRegex.Match(name);
             if (match.Success)
             {

@@ -28,6 +28,14 @@ public static class PlatformService
     public static ShellPlatform Parse(string? value) =>
         Enum.TryParse(value, ignoreCase: true, out ShellPlatform platform) ? platform : Current;
 
+    /// <summary>SCons 的 platform 参数值；源码编译只编当前系统，不做交叉编译。</summary>
+    public static string GetSconsPlatform(ShellPlatform platform) => platform switch
+    {
+        ShellPlatform.Mac => "macos",
+        ShellPlatform.Linux => "linuxbsd",
+        _ => "windows"
+    };
+
     /// <summary>官网下载页的平台分组标题，同时也是界面上的显示名。</summary>
     public static string GetPagePlatformName(ShellPlatform platform) => platform switch
     {
