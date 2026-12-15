@@ -14,29 +14,112 @@ namespace GodotManager.ViewModels;
 
 /// <summary>
 /// 主窗口「源码编译」面板（嵌进主界面，与主窗口共用同一个 ViewModel）。
-/// 第一阶段只编译编辑器：工具链检测 → 拉取源码 → 校验模块 → SCons → 产物登记。
+/// 第一阶段只编译编辑器：手动指定源码 → 校验模块 → 询问版本名 → 链接模块 → SCons → 解链 → 产物登记。
 /// </summary>
 public partial class MainWindowViewModel
 {
     private const int MaxLogLines = 400;
+    private const int BuildStepCount = 3;
+    private const string DefaultVersionName = "4.8.custom.stable";
 
     private readonly BuildService _buildService = new();
     private readonly Queue<string> _buildLogLines = new();
     private CancellationTokenSource? _buildCts;
+    private CancellationTokenSource? _buildTimerCts;
     private ToolchainStatus? _toolchain;
+    private bool _initializingBuild = true;
 
     public ObservableCollection<ToolInfo> ToolchainItems { get; } = new();
     public ObservableCollection<ModuleProject> ModuleProjects { get; } = new();
 
     public bool HasNoModules => ModuleProjects.Count == 0;
 
+    /// <summary>顶部「版本列表 / 源码编译」分段切换的反向绑定。</summary>
+    public bool IsVersionListView
+    {
+        get => !IsBuildView;
+        set => IsBuildView = !value;
+    }
+
+    public string BuildToolchainGuideUrl =>
+        "https://docs.godotengine.org/en/stable/contributing/development/compiling/index.html";
+
+    public string ToolchainReadyCountText => L.F("BuildToolchainReadyCount",
+        ToolchainItems.Count(item => item.Found), ToolchainItems.Count);
+
+    public string ToolchainMissingText => HasToolchainMissing
+        ? L.F("StatusToolchainMissing",
+            string.Join(", ", ToolchainItems.Where(item => !item.Found).Select(item => item.Name)))
+        : string.Empty;
+
+    public bool HasToolchainMissing => ToolchainItems.Any(item => !item.Found);
+
+    public string BuildProgressText => L.F("BuildProgressSteps", BuildProgress, BuildStepCount);
+
+    public string BuildCurrentTaskText => L.F("BuildCurrentTask",
+        string.IsNullOrWhiteSpace(BuildStageText) ? L.T("BuildProgressBadge") : BuildStageText);
+
+    public string ModuleCountText => L.F("BuildModuleCount", ModuleProjects.Count);
+
+    public string BuildElapsedDisplayText => L.F("BuildProgressElapsed", BuildElapsedText);
+
+    public bool HasBuildLog => !string.IsNullOrEmpty(BuildLog);
+
     [ObservableProperty] private bool _isBuildView;
+    [ObservableProperty] private string _buildSourceDirectory = string.Empty;
     [ObservableProperty] private string _buildTag = string.Empty;
-    [ObservableProperty] private string _buildJobsText = "4";
+    [ObservableProperty] private string _buildVersionName = string.Empty;
+    [ObservableProperty] private bool _buildDotNet;
+    [ObservableProperty] private bool _buildTemplateDebug;
+    [ObservableProperty] private bool _buildTemplateRelease;
+    [ObservableProperty] private int _buildJobs = 4;
+
+    private readonly List<BuildJobsOption> _buildJobsOptions = CreateBuildJobsOptions();
+
+    public IReadOnlyList<BuildJobsOption> BuildJobsOptions => _buildJobsOptions;
+
+    public string CpuCoreCountText => L.F("BuildJobsCpuHint", Environment.ProcessorCount);
+
+    /// <summary>下拉选中项与 -jN 数值双向同步。</summary>
+    public BuildJobsOption? SelectedBuildJobsOption
+    {
+        get => _buildJobsOptions.FirstOrDefault(option => option.Value == BuildJobs);
+        set
+        {
+            if (value is not null)
+            {
+                BuildJobs = value.Value;
+            }
+        }
+    }
+
+    /// <summary>4 核起、每 2 核一档，上限 16 核或本机逻辑核数。</summary>
+    /// <summary>默认并行数：CPU 逻辑核数的一半，限制在 4~16 且取偶数。</summary>
+    private static int DefaultBuildJobs()
+    {
+        var half = Math.Clamp(Environment.ProcessorCount / 2, 4, 16);
+        return half - half % 2;
+    }
+
+    private static List<BuildJobsOption> CreateBuildJobsOptions()
+    {
+        var cores = Environment.ProcessorCount;
+        var max = Math.Clamp(cores, 4, 16);
+        var start = max < 4 ? 2 : 4;
+        var options = new List<BuildJobsOption>();
+        for (var value = start; value <= max; value += 2)
+        {
+            options.Add(new BuildJobsOption(value, value == cores));
+        }
+
+        return options;
+    }
     [ObservableProperty] private GodotRelease? _selectedBuildRelease;
     [ObservableProperty] private ModuleProject? _selectedModule;
     [ObservableProperty] private string _buildStageText = string.Empty;
     [ObservableProperty] private string _buildLog = string.Empty;
+    [ObservableProperty] private int _buildProgress;
+    [ObservableProperty] private string _buildElapsedText = "00:00";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartBuildCommand))]
@@ -44,14 +127,35 @@ public partial class MainWindowViewModel
     [NotifyCanExecuteChangedFor(nameof(CheckToolchainCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddModuleCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveModuleCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BrowseBuildSourceCommand))]
     private bool _isBuilding;
 
     /// <summary>从主窗口构造函数调用，恢复上次的编译配置。</summary>
     private void InitializeBuild()
     {
-        ModuleProjects.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoModules));
+        ModuleProjects.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasNoModules));
+            OnPropertyChanged(nameof(ModuleCountText));
+        };
+        ToolchainItems.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ToolchainReadyCountText));
+            OnPropertyChanged(nameof(ToolchainMissingText));
+            OnPropertyChanged(nameof(HasToolchainMissing));
+        };
         BuildTag = _stateService.State.BuildTag;
-        BuildJobsText = Math.Max(1, _stateService.State.BuildJobs).ToString();
+        BuildJobs = !_stateService.State.BuildJobsAuto &&
+                    BuildJobsOptions.Any(option => option.Value == _stateService.State.BuildJobs)
+            ? _stateService.State.BuildJobs
+            : DefaultBuildJobs();
+        BuildVersionName = string.IsNullOrWhiteSpace(_stateService.State.BuildVersionName)
+            ? DefaultVersionName
+            : _stateService.State.BuildVersionName;
+        BuildSourceDirectory = _stateService.State.BuildSourceDirectory;
+        BuildDotNet = _stateService.State.BuildDotNet;
+        BuildTemplateDebug = _stateService.State.BuildTemplateDebug;
+        BuildTemplateRelease = _stateService.State.BuildTemplateRelease;
         foreach (var path in _stateService.State.BuildModuleDirectories)
         {
             if (!string.IsNullOrWhiteSpace(path))
@@ -60,25 +164,86 @@ public partial class MainWindowViewModel
             }
         }
 
+        _initializingBuild = false;
+
         L.LanguageChanged += (_, _) =>
         {
             foreach (var module in ModuleProjects)
             {
                 ModuleService.RefreshStatus(module);
             }
+
+            OnPropertyChanged(nameof(ToolchainReadyCountText));
+            OnPropertyChanged(nameof(ToolchainMissingText));
+            OnPropertyChanged(nameof(BuildProgressText));
+            OnPropertyChanged(nameof(BuildCurrentTaskText));
+            OnPropertyChanged(nameof(BuildElapsedDisplayText));
+            OnPropertyChanged(nameof(ModuleCountText));
+            OnPropertyChanged(nameof(CpuCoreCountText));
+            foreach (var option in _buildJobsOptions)
+            {
+                option.RefreshLabel();
+            }
         };
     }
 
-    partial void OnIsBuildViewChanged(bool value)
+    partial void OnBuildProgressChanged(int value) => OnPropertyChanged(nameof(BuildProgressText));
+
+    partial void OnBuildJobsChanged(int value)
     {
-        if (!value)
+        OnPropertyChanged(nameof(SelectedBuildJobsOption));
+        if (_initializingBuild)
         {
             return;
         }
 
-        if (SelectedBuildRelease is null && SelectedRelease is not null && Releases.Contains(SelectedRelease))
+        _stateService.State.BuildJobs = value;
+        _stateService.State.BuildJobsAuto = false;
+        _stateService.Save();
+    }
+
+    partial void OnBuildElapsedTextChanged(string value) => OnPropertyChanged(nameof(BuildElapsedDisplayText));
+
+    partial void OnBuildLogChanged(string value) => OnPropertyChanged(nameof(HasBuildLog));
+
+    partial void OnBuildStageTextChanged(string value) => OnPropertyChanged(nameof(BuildCurrentTaskText));
+
+    partial void OnBuildDotNetChanged(bool value)
+    {
+        _stateService.State.BuildDotNet = value;
+        _stateService.Save();
+    }
+
+    partial void OnBuildTemplateDebugChanged(bool value)
+    {
+        _stateService.State.BuildTemplateDebug = value;
+        _stateService.Save();
+    }
+
+    partial void OnBuildTemplateReleaseChanged(bool value)
+    {
+        _stateService.State.BuildTemplateRelease = value;
+        _stateService.Save();
+    }
+
+    partial void OnBuildSourceDirectoryChanged(string value)
+    {
+        _stateService.State.BuildSourceDirectory = value.Trim();
+        _stateService.Save();
+    }
+
+    partial void OnBuildVersionNameChanged(string value)
+    {
+        _stateService.State.BuildVersionName = value.Trim();
+        _stateService.Save();
+    }
+
+    partial void OnIsBuildViewChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsVersionListView));
+        if (!value)
         {
-            SelectedBuildRelease = SelectedRelease;
+            return;
         }
 
         if (ToolchainItems.Count == 0)
@@ -116,11 +281,28 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanEditBuild))]
+    private async Task BrowseBuildSourceAsync()
+    {
+        try
+        {
+            var path = await _pickFolder(L.T("BuildSourceLabel"));
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                BuildSourceDirectory = path;
+            }
+        }
+        catch (Exception exception)
+        {
+            Status = L.F("StatusBuildFailed", exception.Message);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditBuild))]
     private async Task AddModuleAsync()
     {
         try
         {
-            var path = await _pickFolder();
+            var path = await _pickFolder(null);
             if (string.IsNullOrWhiteSpace(path))
             {
                 return;
@@ -157,28 +339,21 @@ public partial class MainWindowViewModel
     [RelayCommand(CanExecute = nameof(CanStartBuild))]
     private async Task StartBuildAsync()
     {
-        var tag = BuildTag.Trim();
-        if (tag.Length == 0)
-        {
-            tag = SelectedBuildRelease?.Id?.Trim() ?? string.Empty;
-        }
-
-        if (tag.Length == 0)
-        {
-            Status = L.T("StatusBuildNoTag");
-            return;
-        }
-
-        var release = SourceService.ParseTag(tag);
-        if (release is null)
-        {
-            Status = L.F("StatusBuildInvalidTag", tag);
-            return;
-        }
-
-        if (!int.TryParse(BuildJobsText.Trim(), out var jobs) || jobs < 1)
+        var jobs = BuildJobs;
+        if (jobs < 1)
         {
             Status = L.T("StatusBuildInvalidJobs");
+            return;
+        }
+
+        string sourceDir;
+        try
+        {
+            sourceDir = SourceService.ValidateSourceDirectory(BuildSourceDirectory);
+        }
+        catch (Exception exception)
+        {
+            Status = L.F("StatusBuildInvalidSource", exception.Message);
             return;
         }
 
@@ -202,25 +377,47 @@ public partial class MainWindowViewModel
             return;
         }
 
+        // 直接使用面板上的自定义命名，不再额外弹窗询问。
+        var versionName = BuildVersionName.Trim();
+        if (versionName.Length == 0)
+        {
+            versionName = DefaultVersionName;
+        }
+
+        if (!SourceService.IsValidVersionName(versionName))
+        {
+            Status = L.F("StatusBuildInvalidName", versionName);
+            return;
+        }
+
+        BuildVersionName = versionName;
+        SaveBuildSettings();
+
         IsBuilding = true;
+        BuildProgress = 0;
+        BuildElapsedText = "00:00";
+        StartBuildTimer();
         _buildCts = new CancellationTokenSource();
         Directory.CreateDirectory(_stateService.State.BuildLogDirectory);
         var logPath = Path.Combine(_stateService.State.BuildLogDirectory,
             $"build-{DateTime.Now:yyyyMMdd-HHmmss}.log");
         _buildLogLines.Clear();
         BuildLog = string.Empty;
-        var log = new Progress<string>(AppendBuildLog);
+        IProgress<string> log = new Progress<string>(AppendBuildLog);
+        IReadOnlyList<string> createdLinks = Array.Empty<string>();
+        var buildSucceeded = false;
 
         try
         {
-            SaveBuildSettings();
-
             BuildStageText = L.T("StatusBuildPreparing");
-            var sourceDir = await SourceService.PrepareAsync(tag,
-                _stateService.State.BuildSourceDirectory, logPath, log, _buildCts.Token);
+            log?.Report($"[source] 使用手动配置的源码：{sourceDir}");
 
-            var customModules = ModuleService.BuildArgument(ModuleProjects);
-            BuildStageText = L.F("StatusBuildCompiling", tag);
+            BuildStageText = L.T("StatusBuildLinkModules");
+            createdLinks = await ModuleService.LinkAsync(sourceDir, ModuleProjects, logPath, log, _buildCts.Token);
+            BuildProgress = 1;
+
+            BuildStageText = L.F(BuildDotNet ? "StatusBuildCompilingDotNet" : "StatusBuildCompiling",
+                versionName);
             var result = await _buildService.RunEditorAsync(new BuildRequest
             {
                 SconsFileName = toolchain.SconsFileName,
@@ -231,8 +428,14 @@ public partial class MainWindowViewModel
                 Platform = PlatformService.Current,
                 Jobs = jobs,
                 UseMingw = toolchain.UseMingw,
-                CustomModules = customModules
+                DotNet = BuildDotNet,
+                TemplateDebug = BuildTemplateDebug,
+                TemplateRelease = BuildTemplateRelease,
+                PythonFileName = toolchain.PythonFileName,
+                Environment = toolchain.EnvironmentOverrides
             }, _buildCts.Token);
+
+            BuildProgress = 2;
 
             if (!result.Success)
             {
@@ -248,10 +451,40 @@ public partial class MainWindowViewModel
 
             BuildStageText = L.T("StatusBuildInstalling");
             var installed = await Task.Run(() => InstallService.InstallSourceBuild(
-                result.BinaryPath!, release, InstallDirectory, PlatformService.Current,
-                ModuleProjects.Select(module => module.Name).ToList()), _buildCts.Token);
+                result.BinaryPath!, versionName, InstallDirectory, PlatformService.Current,
+                ModuleProjects.Select(module => module.Name).ToList(),
+                BuildDotNet, result.GodotSharpDirectory), _buildCts.Token);
+            BuildProgress = 3;
 
             RegisterSourceBuild(installed);
+            buildSucceeded = true;
+
+            if (result.Templates.Count > 0)
+            {
+                BuildStageText = L.T("StatusBuildInstallingTemplates");
+                try
+                {
+                    var engineVersion = SourceService.ReadEngineVersionFullConfig(sourceDir);
+                    if (string.IsNullOrWhiteSpace(engineVersion))
+                    {
+                        engineVersion = versionName;
+                    }
+
+                    var templatesDir = await Task.Run(() => InstallService.InstallExportTemplates(
+                        result.Templates, engineVersion, PlatformService.Current, BuildDotNet,
+                        result.GodotSharpDirectory), _buildCts.Token);
+                    AppendBuildLog($"[templates] 已安装到：{templatesDir}");
+                }
+                catch (Exception templateException)
+                {
+                    AppendBuildLog($"[templates] 安装失败：{templateException.Message}");
+                    Status = L.F("StatusBuildTemplatesFailed", installed.DisplayName,
+                        templateException.Message);
+                    BuildStageText = Status;
+                    return;
+                }
+            }
+
             Status = L.F("StatusBuildSucceeded", installed.DisplayName);
             BuildStageText = Status;
             AppendBuildLog($"[build] 已登记：{installed.ExecutablePath}");
@@ -270,10 +503,48 @@ public partial class MainWindowViewModel
         }
         finally
         {
+            if (createdLinks.Count > 0)
+            {
+                BuildStageText = L.T("StatusBuildCleanupLinks");
+                ModuleService.RemoveLinks(createdLinks, log);
+                if (buildSucceeded)
+                {
+                    BuildStageText = Status;
+                }
+            }
+
+            _buildTimerCts?.Cancel();
+            _buildTimerCts?.Dispose();
+            _buildTimerCts = null;
             _buildCts?.Dispose();
             _buildCts = null;
             IsBuilding = false;
         }
+    }
+
+    /// <summary>按秒刷新已用时间；Progress 在创建时捕获 UI 上下文，回调直接写回 UI 线程。</summary>
+    private void StartBuildTimer()
+    {
+        _buildTimerCts?.Dispose();
+        _buildTimerCts = new CancellationTokenSource();
+        var token = _buildTimerCts.Token;
+        IProgress<string> elapsed = new Progress<string>(text => BuildElapsedText = text);
+        _ = Task.Run(async () =>
+        {
+            var started = DateTime.Now;
+            while (!token.IsCancellationRequested)
+            {
+                elapsed.Report((DateTime.Now - started).ToString(@"mm\:ss"));
+                try
+                {
+                    await Task.Delay(1000, token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanCancelBuild))]
@@ -305,9 +576,10 @@ public partial class MainWindowViewModel
 
     private void SaveBuildSettings()
     {
+        _stateService.State.BuildSourceDirectory = BuildSourceDirectory.Trim();
         _stateService.State.BuildTag = BuildTag.Trim();
-        _stateService.State.BuildJobs =
-            int.TryParse(BuildJobsText.Trim(), out var jobs) && jobs > 0 ? jobs : 4;
+        _stateService.State.BuildVersionName = BuildVersionName.Trim();
+        _stateService.State.BuildJobs = BuildJobs > 0 ? BuildJobs : 4;
         _stateService.State.BuildModuleDirectories = ModuleProjects.Select(module => module.Path).ToList();
         _stateService.Save();
     }

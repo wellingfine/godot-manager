@@ -51,7 +51,7 @@ dotnet build               # 只编译
 | 增加新的持久化设置 | `AppState` 加属性 → `AppStateService` 自动序列化 → VM 加 `[ObservableProperty]` 与变更时 `Save()` |
 | 增加新的界面命令 | VM 加 `[RelayCommand]` 方法 → XAML 绑定生成的 `XxxCommand` |
 | 换下载来源 / 适配官网下载页改版 | `DownloadLinkService`（`PlatformBlockRegex` / `ButtonRegex` / `Parse`）与 `CreateClient`（UA、超时） |
-| 源码编译 / 自定义 C++ 模块 | `ViewModels/MainWindowViewModel.Build.cs`（面板状态机与命令）、`MainWindow.axaml` 的编译面板、`Services/ToolchainService.cs`（检测项）、`Services/SourceService.cs`（仓库与 tag 解析）、`Services/ModuleService.cs`（校验规则）、`Services/ProcessRunner.cs`（进程/日志/取消）、`Services/BuildService.cs`（SCons 参数）、`Services/InstallService.cs` 的 `InstallSourceBuild` 与 `Scan` 跳过目录、`Services/PlatformService.cs` 的 `GetSconsPlatform` |
+| 源码编译 / 自定义 C++ 模块 | `ViewModels/MainWindowViewModel.Build.cs`（面板状态机与命令）、`MainWindow.axaml` 的编译面板、`Services/ToolchainService.cs`（检测项）、`Services/SourceService.cs`（源码目录校验与版本命名规则）、`Services/ModuleService.cs`（模块校验与 `modules/` 链接/清理）、`Services/ProcessRunner.cs`（进程/日志/取消）、`Services/BuildService.cs`（SCons 参数）、`Services/InstallService.cs` 的 `InstallSourceBuild` 与 `Scan` 跳过目录、`Services/PlatformService.cs` 的目录命名与 `GetSconsPlatform` |
 | 换程序 / 窗口图标 | 改根目录 `Icon.svg` 后重新导出 `Assets/Icon.ico`（多尺寸 ico），`GodotManager.csproj` 的 `<ApplicationIcon>` 已指向它；详见 [build.md](build.md#程序图标) |
 
 ### 加一个平台的最小改造顺序
@@ -78,8 +78,9 @@ dotnet build               # 只编译
 10. 打开右上角设置图标：中文 / English 切换后标题、按钮、tab、状态栏应立即换语言；改安装目录与安装包策略后关闭再打开保持一致；重启程序确认 `.NET 版`、Beta / Dev 勾选、主版本 tab 仍是上次状态。
 11. 点击副标题里的官网链接应打开浏览器；点击设置窗口里的安装目录应打开文件浏览器；核对 `ShellService.CreateOpenCommand()` 在 Windows / Mac / Linux 分别生成 `explorer.exe` / `open` / `xdg-open`（Windows 打开 URL 走 `UseShellExecute`）。
 12. 勾选 / 取消「.NET 版」，确认在线版本列表项的蓝色 `.NET` 标签同步出现 / 消失；已安装列表名称只显示版本号，第二行显示 `.NET (Mono)` / `标准版`，不重复。
-13. 切到「源码编译」：工具链检测结果逐项显示；缺工具时「开始编译」不可用（或点开始后提示缺失项）；点「重新检测」可刷新。
-14. 选一个版本 tag（如 `4.4.1-stable`）、添加一个含 `config.py` + `SCsub` 的模块目录，确认状态显示「已就绪」；添加一个缺少 `SCsub` 的目录，点开始应提示模块无效。
-15. 在装有 git / Python / SCons / 编译器的机器上实际编译一次，确认：日志实时滚动、取消能终止进程树、成功后 `builds\` 下出现改名后的可执行文件并出现在已安装列表（带「自编译」标签）、可「启动 / 打开目录 / 卸载」，卸载不删 `src\` 与 `logs\`。
-16. 编译失败时确认状态栏与日志末尾显示退出码 / 原因及日志文件路径；`logs\build-*.log` 内容完整。
-17. 重启程序确认 `state.json` 里的 `BuildTag` / `BuildJobs` / `BuildModuleDirectories` 恢复，`builds\` 下的自编译版本仍可启动。
+13. 切到「源码编译」：工具链检测结果逐项显示；缺 Python / SCons / C++ 编译器时「开始编译」会提示缺失项（git 缺失不再阻断）；点「重新检测」可刷新。
+14. 浏览并指定一个含 `SConstruct` 的 Godot 源码目录；选一个版本 tag（如 `4.4.1-stable`），确认版本命名框自动出现示例 `4.4.1.custom.stable`，改成自己的名字（如 `4.8.custom.stable`）；添加一个含 `config.py` + `SCsub` 的模块目录（如 limboai），确认状态显示「已就绪」；添加一个缺少 `SCsub` 的目录，点开始应提示模块无效。
+15. 在装有 Python / SCons / 编译器的机器上实际编译一次：点开始后先弹出命名框（预填上一步的名字，可再改）；确认编译前模块目录出现在 `<源码>\modules\<模块名>`，结束后（成功、失败或取消）该链接均被清理，模块源目录本身不被删除；日志实时滚动、取消能终止进程树。
+16. 成功后确认安装目录根下出现 `Godot_v4.8-custom.stable_<平台>` 目录，已安装列表显示自定义名称与「自编译」标签，可「启动 / 打开目录 / 卸载」；源码目录与 `logs\` 不受影响。
+17. 编译失败时确认状态栏与日志末尾显示退出码 / 原因及日志文件路径；`logs\build-*.log` 内容完整。
+18. 重启程序确认 `state.json` 里的 `BuildSourceDirectory` / `BuildVersionName` / `BuildTag` / `BuildJobs` / `BuildModuleDirectories` 恢复，自编译版本仍出现在已安装列表且可直接启动。

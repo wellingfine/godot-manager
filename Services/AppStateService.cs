@@ -45,6 +45,12 @@ public sealed class AppStateService
                 var state = JsonSerializer.Deserialize<AppState>(json, JsonOptions) ?? new AppState();
 
                 using var document = JsonDocument.Parse(json);
+                if (!document.RootElement.TryGetProperty(nameof(AppState.BuildJobsAuto), out _))
+                {
+                    // 旧配置没有自动标记：按新默认值处理，启动时把并行数设为 CPU 核数的一半。
+                    state.BuildJobsAuto = true;
+                }
+
                 if (!document.RootElement.TryGetProperty(nameof(AppState.ShowStable), out _))
                 {
                     // 旧配置没有 stable 开关：迁移到「前三种默认勾选」，避免旧的 ShowRc=false 覆盖新默认值。

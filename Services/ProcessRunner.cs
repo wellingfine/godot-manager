@@ -14,7 +14,8 @@ namespace GodotManager.Services;
 public static class ProcessRunner
 {
     public static async Task<int> RunAsync(string fileName, IReadOnlyList<string> arguments,
-        string? workingDirectory, string? logPath, IProgress<string>? log, CancellationToken cancellationToken)
+        string? workingDirectory, string? logPath, IProgress<string>? log, CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         var startInfo = new ProcessStartInfo(fileName)
         {
@@ -23,6 +24,14 @@ public static class ProcessRunner
             RedirectStandardError = true,
             CreateNoWindow = true
         };
+        if (environment is not null)
+        {
+            foreach (var pair in environment)
+            {
+                startInfo.Environment[pair.Key] = pair.Value;
+            }
+        }
+
         foreach (var argument in arguments)
         {
             // 全部走 ArgumentList，路径含空格 / 中文也不会被拆分或注入。
@@ -33,6 +42,9 @@ public static class ProcessRunner
         {
             startInfo.WorkingDirectory = workingDirectory;
         }
+
+        var commandLine = FormatCommand(fileName, arguments);
+        log?.Report($"$ {commandLine}");
 
         using var process = new Process { StartInfo = startInfo };
         if (!process.Start())
@@ -50,7 +62,7 @@ public static class ProcessRunner
             }
 
             writer = new StreamWriter(logPath, append: true) { AutoFlush = true };
-            writer.WriteLine($"=== {fileName} {string.Join(" ", arguments)} ===");
+            writer.WriteLine($"=== {commandLine} ===");
         }
 
         try
@@ -81,6 +93,17 @@ public static class ProcessRunner
         {
             writer?.Dispose();
         }
+    }
+
+    private static string FormatCommand(string fileName, IReadOnlyList<string> arguments)
+    {
+        var parts = new List<string> { fileName };
+        foreach (var argument in arguments)
+        {
+            parts.Add(argument.Contains(' ') ? $"\"{argument}\"" : argument);
+        }
+
+        return string.Join(" ", parts);
     }
 
     private static async Task PumpAsync(StreamReader reader, StreamWriter? writer, IProgress<string>? log)

@@ -19,7 +19,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly DownloadService _downloadService = new();
     private readonly DownloadLinkService _linkService = new();
     private readonly ReleaseCacheService _cacheService = new();
-    private readonly Func<Task<string?>> _pickFolder;
+    private readonly Func<string?, Task<string?>> _pickFolder;
     private readonly Func<string, string, Task<bool>> _confirm;
     private CancellationTokenSource? _downloadCts;
     private int _expiredDownloadsCleaned;
@@ -108,7 +108,8 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartBuildCommand))]
     private bool _isDownloading;
 
-    public MainWindowViewModel(Func<Task<string?>> pickFolder, Func<string, string, Task<bool>> confirm)
+    public MainWindowViewModel(Func<string?, Task<string?>> pickFolder,
+        Func<string, string, Task<bool>> confirm)
     {
         _pickFolder = pickFolder;
         _confirm = confirm;
@@ -917,7 +918,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         try
         {
-            var path = await _pickFolder();
+            var path = await _pickFolder(null);
             if (string.IsNullOrWhiteSpace(path))
             {
                 return;
