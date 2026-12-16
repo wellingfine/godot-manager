@@ -145,14 +145,14 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 | 模块 | 职责 |
 | --- | --- |
 | `ToolchainService` | 同步检测 Python / SCons / C++ 编译器（git 仅展示、不再必需），逐项返回版本与缺失项；Windows 只找到 MinGW 时给出 `use_mingw=yes`，并决定用 `python -m SCons` 还是 PATH 上的 `scons` 启动。只检测、不自动安装 |
-| `SourceService` | 把 tag（如 `4.4.1-stable`）解析成 `GodotRelease`；按 tag 生成命名示例（`4.8.1.custom.stable`）、校验自定义名称；`ValidateSourceDirectory()` 校验用户手动配置的源码目录含 `SConstruct`，不再 clone |
+| `SourceService` | 把 tag（如 `4.4.1-stable`）解析成 `GodotRelease`；按 tag 生成命名示例（`4.8.1-custom`）、校验自定义版本号并拆出 `GODOT_VERSION_STATUS`；`ValidateSourceDirectory()` 校验用户手动配置的源码目录含 `SConstruct`，不再 clone |
 | `ModuleService` | 校验模块目录含 `config.py` + `SCsub`；`LinkAsync()` 在编译前把模块链接到 `<源码>/modules/<模块名>`（Windows 符号链接不可用时回退 junction），`RemoveLinks()` 在 `finally` 里只清理本次创建的链接；已存在同名真实目录或指向别处的链接一律报错 |
 | `ProcessRunner` | `mklink` / `scons` 共用：`ArgumentList` 传参、异步逐行读 stdout/stderr、`IProgress<string>` 回 UI、日志落盘 `logs\build-*.log`、取消时 `Kill(entireProcessTree: true)` |
 | `BuildService` | 按 target 拼 `scons platform=<当前系统> target=<editor/template_debug/template_release> -jN [use_mingw=yes] [module_mono_enabled=yes]`，模块已链接进源码 `modules/`；按退出码与 `bin/godot.<platform>.<target>.*` 定位产物，.NET 时再生成 mono glue 与 GodotSharp |
-| `InstallService.InstallSourceBuild` | 复制成固定前缀 `GodotSource-<自定义名>[_mono]_<平台>` 装到**安装目录根目录**（与官网版并列），Unix 补执行权限，写入 `InstalledVersion`（`Source=SourceBuild`、`Modules`、`CustomName`）；`Scan()` 用第二个正则识别该前缀 |
+| `InstallService.InstallSourceBuild` | 复制成官方式 `Godot_v<版本号>[_mono]_<平台>` 装到**安装目录根目录**（与官网版并列），Unix 补执行权限，写入 `InstalledVersion`（`Source=SourceBuild`、`Modules`、`CustomName`） |
 | `InstallService.InstallExportTemplates` | 把 `template_debug` / `template_release` 产物按 Godot 约定命名（Windows `windows_*_x86_64(.console).exe`、Linux `linux_*.x86_64`）装到 `export_templates/<version.py 版本>/`，.NET 时附带 `GodotSharp/`；macOS 暂不支持自动打包 |
 
-数据流：切到编译视图自动检测工具链 → 指定源码目录、填自定义版本名、加模块目录 → `StartBuildCommand` 校验命名、源码与模块 → `ToolchainService.Detect()`（必要时重检）→ `SourceService.ValidateSourceDirectory()` → `ModuleService.LinkAsync()` → `BuildService.RunEditorAsync()` → `finally` 中 `ModuleService.RemoveLinks()` → `InstallService.InstallSourceBuild()` → 主 VM 的 `RegisterSourceBuild()` 写 `state.json` 并 `RefreshInstalled()`。版本名直接取面板输入框（空时用 `4.8.custom.stable` 示例），写入 `state.json` 下次读回，不再额外弹窗。`Scan()` 跳过 `downloads` 与旧 `builds`，能从根目录按正则识别自定义命名的自编译目录；列表显示用户命名与「自编译」标签。
+数据流：切到编译视图自动检测工具链 → 指定源码目录、填自定义版本名、加模块目录 → `StartBuildCommand` 校验命名、源码与模块 → `ToolchainService.Detect()`（必要时重检）→ `SourceService.ValidateSourceDirectory()` → `ModuleService.LinkAsync()` → `BuildService.RunEditorAsync()` → `finally` 中 `ModuleService.RemoveLinks()` → `InstallService.InstallSourceBuild()` → 主 VM 的 `RegisterSourceBuild()` 写 `state.json` 并 `RefreshInstalled()`。版本号直接取面板输入框（空时用 `4.8.0-custom` 示例），数字部分须与源码 `version.py` 一致，后缀作为 `GODOT_VERSION_STATUS` 传给构建子进程，写入 `state.json` 下次读回，不再额外弹窗。`Scan()` 跳过 `downloads` 与旧 `builds`，能从根目录按正则识别自定义命名的自编译目录；列表显示用户命名与「自编译」标签。
 
 `InstalledVersion.Source` 为 `VersionSource` 枚举，`Modules` 记录本次编入的模块名，`CustomName` 保存用户指定的完整版本名（`DisplayName` 优先显示它）；旧 `state.json` 缺字段时反序列化为 `Official`，无需迁移。`AppState` 新增 `BuildSourceDirectory` / `BuildVersionName` / `BuildLogDirectory` / `BuildTag` / `BuildJobs` / `BuildModuleDirectories`，由 `AppStateService` 自动序列化，下次打开直接读回。macOS 源码编译产出的是裸可执行文件而非 `.app`，`TryLaunch` 在找不到 `*.app` 时回退到直接 `Process.Start`。
 

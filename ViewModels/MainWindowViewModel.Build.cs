@@ -20,7 +20,7 @@ public partial class MainWindowViewModel
 {
     private const int MaxLogLines = 400;
     private const int BuildStepCount = 3;
-    private const string DefaultVersionName = "4.8.custom.stable";
+    private const string DefaultVersionName = "4.8.0-custom";
 
     private readonly BuildService _buildService = new();
     private readonly Queue<string> _buildLogLines = new();
@@ -93,26 +93,26 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>4 核起、每 2 核一档，上限 16 核或本机逻辑核数。</summary>
-    /// <summary>默认并行数：CPU 逻辑核数的一半，限制在 4~16 且取偶数。</summary>
-    private static int DefaultBuildJobs()
-    {
-        var half = Math.Clamp(Environment.ProcessorCount / 2, 4, 16);
-        return half - half % 2;
-    }
+    /// <summary>默认并行数：本机物理核数的一半（至少 1）。</summary>
+    private static int DefaultBuildJobs() =>
+        Math.Max(1, CpuService.PhysicalCoreCount / 2);
 
+    /// <summary>
+    /// 按本机物理核数生成 2、4、6… 的并行数选项（上限就是检测到的物理核数，不封顶），
+    /// 并确保默认值（一半）和本机核数本身都在列表里。
+    /// </summary>
     private static List<BuildJobsOption> CreateBuildJobsOptions()
     {
-        var cores = Environment.ProcessorCount;
-        var max = Math.Clamp(cores, 4, 16);
-        var start = max < 4 ? 2 : 4;
-        var options = new List<BuildJobsOption>();
-        for (var value = start; value <= max; value += 2)
+        var cores = Math.Max(1, CpuService.PhysicalCoreCount);
+        var values = new SortedSet<int>();
+        for (var value = 2; value <= cores; value += 2)
         {
-            options.Add(new BuildJobsOption(value, value == cores));
+            values.Add(value);
         }
 
-        return options;
+        values.Add(cores);
+        values.Add(DefaultBuildJobs());
+        return values.Select(value => new BuildJobsOption(value, value == cores)).ToList();
     }
     [ObservableProperty] private GodotRelease? _selectedBuildRelease;
     [ObservableProperty] private ModuleProject? _selectedModule;
@@ -149,9 +149,9 @@ public partial class MainWindowViewModel
                     BuildJobsOptions.Any(option => option.Value == _stateService.State.BuildJobs)
             ? _stateService.State.BuildJobs
             : DefaultBuildJobs();
-        BuildVersionName = string.IsNullOrWhiteSpace(_stateService.State.BuildVersionName)
-            ? DefaultVersionName
-            : _stateService.State.BuildVersionName;
+        BuildVersionName = SourceService.IsValidVersionName(_stateService.State.BuildVersionName)
+            ? _stateService.State.BuildVersionName.Trim()
+            : DefaultVersionName;
         BuildSourceDirectory = _stateService.State.BuildSourceDirectory;
         BuildDotNet = _stateService.State.BuildDotNet;
         BuildTemplateDebug = _stateService.State.BuildTemplateDebug;
@@ -390,6 +390,15 @@ public partial class MainWindowViewModel
             return;
         }
 
+        var (customVersion, flavor, versionStatus) = SourceService.ParseVersionName(versionName);
+        var engineVersion = SourceService.ReadEngineNumericVersion(sourceDir);
+        if (!string.IsNullOrWhiteSpace(engineVersion) &&
+            !string.Equals(engineVersion, customVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            Status = L.F("StatusBuildVersionMismatch", versionName, engineVersion);
+            return;
+        }
+
         BuildVersionName = versionName;
         SaveBuildSettings();
 
@@ -429,6 +438,7 @@ public partial class MainWindowViewModel
                 Jobs = jobs,
                 UseMingw = toolchain.UseMingw,
                 DotNet = BuildDotNet,
+                VersionStatus = versionStatus,
                 TemplateDebug = BuildTemplateDebug,
                 TemplateRelease = BuildTemplateRelease,
                 PythonFileName = toolchain.PythonFileName,
@@ -453,7 +463,7 @@ public partial class MainWindowViewModel
             var installed = await Task.Run(() => InstallService.InstallSourceBuild(
                 result.BinaryPath!, versionName, InstallDirectory, PlatformService.Current,
                 ModuleProjects.Select(module => module.Name).ToList(),
-                BuildDotNet, result.GodotSharpDirectory), _buildCts.Token);
+                BuildDotNet, result.GodotSharpDirectory, result.ConsoleBinaryPath), _buildCts.Token);
             BuildProgress = 3;
 
             RegisterSourceBuild(installed);
@@ -464,14 +474,14 @@ public partial class MainWindowViewModel
                 BuildStageText = L.T("StatusBuildInstallingTemplates");
                 try
                 {
-                    var engineVersion = SourceService.ReadEngineVersionFullConfig(sourceDir);
-                    if (string.IsNullOrWhiteSpace(engineVersion))
+                    var templatesVersion = SourceService.ReadEngineVersionFullConfig(sourceDir, versionStatus);
+                    if (string.IsNullOrWhiteSpace(templatesVersion))
                     {
-                        engineVersion = versionName;
+                        templatesVersion = $"{customVersion}-{flavor}";
                     }
 
                     var templatesDir = await Task.Run(() => InstallService.InstallExportTemplates(
-                        result.Templates, engineVersion, PlatformService.Current, BuildDotNet,
+                        result.Templates, templatesVersion, PlatformService.Current, BuildDotNet,
                         result.GodotSharpDirectory), _buildCts.Token);
                     AppendBuildLog($"[templates] 已安装到：{templatesDir}");
                 }

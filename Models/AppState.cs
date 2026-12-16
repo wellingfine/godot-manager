@@ -32,10 +32,10 @@ public sealed class AppState
     public string BuildLogDirectory { get; set; } = Path.Combine(DataDirectory, "logs");
     public string BuildTag { get; set; } = string.Empty;
     public int BuildJobs { get; set; } = 4;
-    /// <summary>true = 并行数取 CPU 逻辑核数的一半（每次启动重算）；用户手动选择后置 false。</summary>
+    /// <summary>true = 并行数取 CPU 物理核数的一半（每次启动重算）；用户手动选择后置 false。</summary>
     public bool BuildJobsAuto { get; set; } = true;
     public List<string> BuildModuleDirectories { get; set; } = new();
-    /// <summary>用户为自编译版本指定的名称（如 4.8.custom.stable），下次打开保留。</summary>
+    /// <summary>用户为自编译指定的官方风格版本号（如 4.8.0-custom / 4.8.0-rc.2），下次打开保留。</summary>
     public string BuildVersionName { get; set; } = string.Empty;
     /// <summary>是否编译 .NET（Mono）版本：module_mono_enabled=yes + 生成 GodotSharp。</summary>
     public bool BuildDotNet { get; set; }

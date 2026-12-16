@@ -14,33 +14,16 @@ public static class InstallService
     /// <summary>旧版本自编译产物的存放目录，仅用于扫描时跳过；新产物直接装到 InstallDirectory 根目录。</summary>
     public const string BuildsDirectoryName = "builds";
 
-    // 同时匹配官方可执行文件名与版本目录名（目录名不带 .exe），platform 组用于反推目标系统。
-    // flavor 允许点号，以便识别 4.8-custom.stable 这类自定义命名的自编译版本。
+    // 匹配官方可执行文件名与版本目录名（目录名不带 .exe），platform 组用于反推目标系统。
+    // flavor 允许点号，以便识别 4.8.0-rc.2 这类自定义命名。
     private static readonly Regex GodotNameRegex = new(
         @"^Godot_v(?<version>\d+(?:\.\d+)*)-(?<flavor>[a-z][a-z0-9.]*)(?<mono>_mono)?_" +
         @"(?<platform>win(?:32|64)(?:\.exe)?|linux\.[a-z0-9_]+|macos\.universal)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // 自编译产物固定前缀：GodotSource-<自定义版本名>[_mono]_<平台>
-    private static readonly Regex SourceNameRegex = new(
-        @"^GodotSource-(?<name>.+?)(?<mono>_mono)?_" +
-        @"(?<platform>win(?:32|64)(?:\.exe)?|linux\.[a-z0-9_]+|macos\.universal)$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static bool MatchesGodotName(string name) => GodotNameRegex.IsMatch(name);
 
-    private static bool MatchesGodotName(string name) =>
-        GodotNameRegex.IsMatch(name) || SourceNameRegex.IsMatch(name);
-
-    private static Match? MatchName(string name)
-    {
-        var match = GodotNameRegex.Match(name);
-        if (match.Success)
-        {
-            return match;
-        }
-
-        match = SourceNameRegex.Match(name);
-        return match.Success ? match : null;
-    }
+    private static Match? MatchName(string name) => GodotNameRegex.Match(name);
 
     public static string GetDownloadsDirectory(string installRoot) =>
         Path.Combine(installRoot, DownloadsDirectoryName);
@@ -88,16 +71,18 @@ public static class InstallService
     }
 
     /// <summary>
-    /// 把源码编译出的编辑器二进制按用户指定的版本名复制到安装目录根目录（与官网预编译包并列），
-    /// 目录 / 文件名统一使用 GodotSource-&lt;自定义名&gt;[_mono]_&lt;平台&gt;，使 Scan 下次启动仍能识别并直接启动。
+    /// 把源码编译出的编辑器二进制按用户指定的版本号复制到安装目录根目录（与官网预编译包并列），
+    /// 目录 / 文件名使用官方式 Godot_v&lt;版本&gt;-&lt;后缀&gt;[_mono]_&lt;平台&gt;。
+    /// Windows 上如果同时编出了控制台包装 exe，会一并复制为 &lt;同名&gt;_console.exe（.NET 版为 _mono_..._console.exe）。
     /// Windows 需要 .exe 后缀；Unix 补执行权限。源码目录与日志目录都不动。
     /// </summary>
     public static InstalledVersion InstallSourceBuild(string binaryPath, string versionName,
         string installRoot, ShellPlatform platform, IReadOnlyList<string> modules,
-        bool isMono = false, string? godotSharpDirectory = null)
+        bool isMono = false, string? godotSharpDirectory = null, string? consoleBinaryPath = null)
     {
-        var (version, flavor) = SourceService.ParseVersionName(versionName);
-        var name = Sanitize(PlatformService.GetSourceDirectoryName(versionName, isMono, platform));
+        var (version, flavor, _) = SourceService.ParseVersionName(versionName);
+        var versionId = $"{version}-{flavor}{(isMono ? "_mono" : string.Empty)}";
+        var name = Sanitize(PlatformService.GetInstallDirectoryName(versionId, platform));
         var directory = Path.Combine(installRoot, name);
         if (Directory.Exists(directory))
         {
@@ -109,6 +94,15 @@ public static class InstallService
             name + (platform == ShellPlatform.Windows ? ".exe" : string.Empty));
         File.Copy(binaryPath, executable, overwrite: true);
         EnsureExecutable(executable);
+
+        if (platform == ShellPlatform.Windows &&
+            !string.IsNullOrWhiteSpace(consoleBinaryPath) && File.Exists(consoleBinaryPath))
+        {
+            // 控制台包装器会把自身名里的 _console.exe 替换成 .exe 来找到主程序，因此与主 exe 同名。
+            var consoleExecutable = Path.Combine(directory, name + "_console.exe");
+            File.Copy(consoleBinaryPath, consoleExecutable, overwrite: true);
+            EnsureExecutable(consoleExecutable);
+        }
 
         if (isMono && !string.IsNullOrWhiteSpace(godotSharpDirectory) &&
             Directory.Exists(godotSharpDirectory))
@@ -315,28 +309,6 @@ public static class InstallService
     private static InstalledVersion? CreateScannedRecord(string name, string executable, string directory,
         ShellPlatform platform)
     {
-        var sourceMatch = SourceNameRegex.Match(name);
-        if (sourceMatch.Success)
-        {
-            var customName = sourceMatch.Groups["name"].Value;
-            var sourceMono = sourceMatch.Groups["mono"].Success;
-            var (sourceVersion, sourceFlavor) = SourceService.ParseVersionName(customName);
-            return new InstalledVersion
-            {
-                Id = $"{customName}{(sourceMono ? "-mono" : string.Empty)}-src-" +
-                     platform.ToString().ToLowerInvariant(),
-                Version = sourceVersion,
-                Flavor = sourceFlavor,
-                IsMono = sourceMono,
-                Platform = platform.ToString(),
-                ExecutablePath = executable,
-                InstallDirectory = directory,
-                InstalledAt = File.GetLastWriteTime(executable),
-                Source = VersionSource.SourceBuild,
-                CustomName = customName
-            };
-        }
-
         var match = GodotNameRegex.Match(name);
         if (!match.Success)
         {

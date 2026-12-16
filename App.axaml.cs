@@ -40,7 +40,11 @@ public partial class App : Application
         ("AccentHoverBrush", "#3E5FB2", "#6B88E0"),
         ("AccentTextBrush", "#3562C8", "#93AEFF"),
         ("AccentSoftBrush", "#E7EEFC", "#273453"),
-        ("AccentBorderBrush", "#DAE4F8", "#34415F")
+        ("AccentBorderBrush", "#DAE4F8", "#34415F"),
+        ("SuccessBrush", "#2E7D32", "#7BC67E"),
+        ("WarningBrush", "#B26A00", "#F0B35A"),
+        ("DangerBrush", "#C62828", "#F28B82"),
+        ("DangerSoftBrush", "#FDECEC", "#3A2426")
     };
 
     private static readonly (string Alias, string Source)[] LegacyAliases =

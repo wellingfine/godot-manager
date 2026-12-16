@@ -27,7 +27,7 @@ public sealed class InstalledVersion : ObservableObject
     public VersionSource Source { get; set; } = VersionSource.Official;
     /// <summary>源码编译时一起编入的模块目录名，供后续阶段（模板 / Mono）复用。</summary>
     public List<string> Modules { get; set; } = new();
-    /// <summary>自编译时用户指定的完整版本名（如 4.8.custom.stable）；空值沿用版本+类型显示。</summary>
+    /// <summary>自编译时用户指定的完整版本号（如 4.8.0-custom）；空值沿用版本+类型显示。</summary>
     public string CustomName { get; set; } = string.Empty;
 
     private bool _isDefault;

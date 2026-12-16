@@ -21,6 +21,10 @@
             <SolidColorBrush x:Key="AccentTextBrush" Color="#3562C8" />
             <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7EEFC" />
             <SolidColorBrush x:Key="AccentBorderBrush" Color="#DAE4F8" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#2E7D32" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#B26A00" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#C62828" />
+            <SolidColorBrush x:Key="DangerSoftBrush" Color="#FDECEC" />
         </ResourceDictionary>
     </Application.Resources>
 
@@ -267,13 +271,13 @@
         </Style>
         <Style Selector="Button.danger">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="#FFE57373" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="#FFD32F2F" />
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
             <Setter Property="Padding" Value="12,8" />
         </Style>
         <Style Selector="Button.danger:pointerover">
-            <Setter Property="Background" Value="#FFFFEBEE" />
+            <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
         </Style>
         <Style Selector="ToggleButton.segmentTab">
             <Setter Property="Background" Value="Transparent" />
@@ -307,6 +311,18 @@
         </Style>
         <Style Selector="Button.icon:pointerover">
             <Setter Property="Background" Value="{DynamicResource SubtleBrush}" />
+        </Style>
+        <Style Selector="Border.panel Button.icon:pointerover">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Style>
+        <Style Selector="TextBox.log">
+            <Setter Property="Background" Value="{DynamicResource SubtleBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentSoftBrush}" />
         </Style>
         <Style Selector="Button.filter">
             <Setter Property="Background" Value="Transparent" />

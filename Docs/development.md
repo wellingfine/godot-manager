@@ -79,8 +79,8 @@ dotnet build               # 只编译
 11. 点击副标题里的官网链接应打开浏览器；点击设置窗口里的安装目录应打开文件浏览器；核对 `ShellService.CreateOpenCommand()` 在 Windows / Mac / Linux 分别生成 `explorer.exe` / `open` / `xdg-open`（Windows 打开 URL 走 `UseShellExecute`）。
 12. 勾选 / 取消「.NET 版」，确认在线版本列表项的蓝色 `.NET` 标签同步出现 / 消失；已安装列表名称只显示版本号，第二行显示 `.NET (Mono)` / `标准版`，不重复。
 13. 切到「源码编译」：工具链检测结果逐项显示；缺 Python / SCons / C++ 编译器时「开始编译」会提示缺失项（git 缺失不再阻断）；点「重新检测」可刷新。
-14. 浏览并指定一个含 `SConstruct` 的 Godot 源码目录；选一个版本 tag（如 `4.4.1-stable`），确认版本命名框自动出现示例 `4.4.1.custom.stable`，改成自己的名字（如 `4.8.custom.stable`）；添加一个含 `config.py` + `SCsub` 的模块目录（如 limboai），确认状态显示「已就绪」；添加一个缺少 `SCsub` 的目录，点开始应提示模块无效。
+14. 浏览并指定一个含 `SConstruct` 的 Godot 源码目录；选一个版本 tag（如 `4.4.1-stable`），确认版本号框出现示例 `4.4.1-custom`，改成自己的版本号（如 `4.8.0-custom` 或 `4.8.0-rc.2`，前段须与源码一致）；添加一个含 `config.py` + `SCsub` 的模块目录（如 limboai），确认状态显示「已就绪」；添加一个缺少 `SCsub` 的目录，点开始应提示模块无效。
 15. 在装有 Python / SCons / 编译器的机器上实际编译一次：点开始后先弹出命名框（预填上一步的名字，可再改）；确认编译前模块目录出现在 `<源码>\modules\<模块名>`，结束后（成功、失败或取消）该链接均被清理，模块源目录本身不被删除；日志实时滚动、取消能终止进程树。
-16. 成功后确认安装目录根下出现 `Godot_v4.8-custom.stable_<平台>` 目录，已安装列表显示自定义名称与「自编译」标签，可「启动 / 打开目录 / 卸载」；源码目录与 `logs\` 不受影响。
+16. 成功后确认安装目录根下出现 `Godot_v4.8.0-custom[_mono]_<平台>` 目录，已安装列表显示自定义名称与「自编译」标签，可「启动 / 打开目录 / 卸载」；源码目录与 `logs\` 不受影响。
 17. 编译失败时确认状态栏与日志末尾显示退出码 / 原因及日志文件路径；`logs\build-*.log` 内容完整。
 18. 重启程序确认 `state.json` 里的 `BuildSourceDirectory` / `BuildVersionName` / `BuildTag` / `BuildJobs` / `BuildModuleDirectories` 恢复，自编译版本仍出现在已安装列表且可直接启动。

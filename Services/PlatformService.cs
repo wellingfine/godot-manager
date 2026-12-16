@@ -79,17 +79,5 @@ public static class PlatformService
             _ => $"Godot_v{versionId}_win64"
         };
 
-    /// <summary>源码编译产物的固定前缀目录名：GodotSource-&lt;自定义名&gt;[_mono]_&lt;平台&gt;。</summary>
-    public static string GetSourceDirectoryName(string versionName, bool mono, ShellPlatform platform)
-    {
-        var monoPart = mono ? "_mono" : string.Empty;
-        return platform switch
-        {
-            ShellPlatform.Mac => $"GodotSource-{versionName}{monoPart}_macos.universal",
-            ShellPlatform.Linux => $"GodotSource-{versionName}{monoPart}_linux.x86_64",
-            _ => $"GodotSource-{versionName}{monoPart}_win64"
-        };
-    }
-
     private static string Prefix(bool mono) => mono ? "mono_" : string.Empty;
 }
