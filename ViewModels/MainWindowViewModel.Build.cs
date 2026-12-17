@@ -34,11 +34,20 @@ public partial class MainWindowViewModel
 
     public bool HasNoModules => ModuleProjects.Count == 0;
 
-    /// <summary>顶部「版本列表 / 源码编译」分段切换的反向绑定。</summary>
+    /// <summary>顶部「版本列表 / 源码编译 / 项目管理」分段切换的版本列表反向绑定。</summary>
     public bool IsVersionListView
     {
-        get => !IsBuildView;
-        set => IsBuildView = !value;
+        get => !IsBuildView && !IsProjectView;
+        set
+        {
+            if (!value)
+            {
+                return;
+            }
+
+            IsBuildView = false;
+            IsProjectView = false;
+        }
     }
 
     public string BuildToolchainGuideUrl =>
@@ -246,6 +255,7 @@ public partial class MainWindowViewModel
             return;
         }
 
+        IsProjectView = false;
         if (ToolchainItems.Count == 0)
         {
             _ = CheckToolchainAsync();

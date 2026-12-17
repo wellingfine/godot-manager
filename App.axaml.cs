@@ -83,6 +83,31 @@ public partial class App : Application
         }
     }
 
+    /// <summary>按设置显示或隐藏系统托盘图标；隐藏后关闭窗口会直接退出程序。</summary>
+    public static void ApplyTrayVisibility(bool visible)
+    {
+        if (Current is App app)
+        {
+            app.ApplyTrayVisibilityCore(visible);
+        }
+    }
+
+    private void ApplyTrayVisibilityCore(bool visible)
+    {
+        if (visible)
+        {
+            EnsureTrayIcon();
+            if (_trayIcon is not null)
+            {
+                TrayIcon.SetIcons(this, new TrayIcons { _trayIcon });
+            }
+        }
+        else
+        {
+            TrayIcon.SetIcons(this, new TrayIcons());
+        }
+    }
+
     private void ApplyThemeCore(bool dark)
     {
         RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
@@ -110,13 +135,13 @@ public partial class App : Application
                 _viewModel.DefaultVersionChanged += (_, _) => ApplyTrayText();
             }
 
-            CreateTrayIcon();
+            ApplyTrayVisibilityCore(_viewModel?.ShowTrayIcon ?? true);
             // 在 UI 线程捕获 Dispatcher，后台收到「再次启动」请求时把窗口恢复并置前。
             SingleInstance.StartActivationServer(Dispatcher.UIThread, BringMainWindowToFront);
             // lifetime 会先 Show() 主窗口，排到下一轮再自动启动，成功后把窗口收进托盘。
             Dispatcher.UIThread.Post(() =>
             {
-                if (_viewModel?.TryAutoLaunchDefault() == true)
+                if (_viewModel?.TryAutoLaunchDefault() == true && _viewModel.ShowTrayIcon)
                 {
                     mainWindow.Hide();
                 }
@@ -165,6 +190,14 @@ public partial class App : Application
             return;
         }
 
+        // 关闭托盘图标时，关窗口即退出程序，避免窗口隐藏后无法找回。
+        if (_viewModel?.ShowTrayIcon != true)
+        {
+            _isExiting = true;
+            ExitApplication();
+            return;
+        }
+
         e.Cancel = true;
         if (sender is Window window)
         {
@@ -177,8 +210,13 @@ public partial class App : Application
     private const string WindowGlyph = "M4 4h16v14H4zM4 8h16";
     private const string ExitGlyph = "M14 4h4v16h-4M10 8l-4 4 4 4M6 12h9";
 
-    private void CreateTrayIcon()
+    private void EnsureTrayIcon()
     {
+        if (_trayIcon is not null)
+        {
+            return;
+        }
+
         var muted = Color.Parse("#78859A");
         var accent = Color.Parse("#4B6EC6");
 
@@ -206,7 +244,6 @@ public partial class App : Application
             }
         };
         _trayIcon.Clicked += (_, _) => BringMainWindowToFront();
-        TrayIcon.SetIcons(this, new TrayIcons { _trayIcon });
 
         LocalizationService.Instance.LanguageChanged += (_, _) => ApplyTrayText();
         ApplyTrayText();

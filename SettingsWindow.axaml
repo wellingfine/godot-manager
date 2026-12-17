@@ -83,6 +83,17 @@
             </StackPanel>
         </Grid>
 
+        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,18,0,0" />
+
+        <!-- 托盘图标 -->
+        <Grid Margin="0,18,0,0" ColumnDefinitions="130,*">
+            <TextBlock Grid.Column="0" Classes="section" Text="{Binding L.TrayIconLabel}"
+                       VerticalAlignment="Top" Margin="0,8,0,0" />
+            <StackPanel Grid.Column="1" Spacing="8">
+                <CheckBox Content="{Binding L.TrayIconShow}" IsChecked="{Binding ShowTrayIcon}" />
+                <TextBlock Classes="muted" Text="{Binding L.TrayIconHint}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
 
     </StackPanel>
 </Window>

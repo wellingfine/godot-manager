@@ -64,6 +64,26 @@
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
+        <!-- 版本标识徽标：用强调色与灰色路径文字区分开 -->
+        <Style Selector="Border.versionBadge">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.versionBadge TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <!-- 发布类型 / .NET 标识用不同颜色区分 -->
+        <Style Selector="TextBlock.tagChannel">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.tagDotNet">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
 
         <!-- 卡片 / 内嵌面板 -->
         <Style Selector="Border.card">
@@ -176,6 +196,33 @@
         </Style>
         <Style Selector="ListBox.installed ListBoxItem">
             <Setter Property="MinHeight" Value="60" />
+        </Style>
+        <Style Selector="ListBox.project ListBoxItem">
+            <Setter Property="MinHeight" Value="72" />
+        </Style>
+        <Style Selector="ListBox.project ListBoxItem /template/ Border#ItemRoot">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <!-- 项目行内容靠左并留出上下间距 -->
+        <Style Selector="ListBox.project ListBoxItem /template/ ContentPresenter#ItemContent">
+            <Setter Property="Margin" Value="6,8,13,8" />
+        </Style>
+        <!-- 项目已打开时名称显示为绿色 -->
+        <Style Selector="ListBox.project TextBlock.version">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+        <Style Selector="ListBox.project TextBlock.version.isOpen">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+        <!-- 项目行的移除按钮：hover 时才出现，始终占位避免行跳动 -->
+        <Style Selector="Button.projectRemove">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Button.projectRemove">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
         <Style Selector="ListBoxItem:selected /template/ Border#SelectionBar">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />

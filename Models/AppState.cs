@@ -17,6 +17,8 @@ public sealed class AppState
     public bool UseMono { get; set; } = true;
     public int? SelectedMajor { get; set; }
     public bool DeleteArchiveAfterInstall { get; set; }
+    /// <summary>是否显示系统托盘图标；关闭后窗口关闭即退出程序。</summary>
+    public bool ShowTrayIcon { get; set; } = true;
     public bool ShowStable { get; set; } = true;
     public bool ShowRc { get; set; } = true;
     public bool ShowBeta { get; set; } = true;
@@ -26,6 +28,12 @@ public sealed class AppState
     public int CacheExpirationDays { get; set; } = 2;
     public int RefreshCooldownSeconds { get; set; } = 30;
     public List<InstalledVersion> Installed { get; set; } = new();
+
+    /// <summary>用户添加的 Godot 项目目录（含添加时选中的版本）。</summary>
+    public List<ProjectRecord> Projects { get; set; } = new();
+
+    /// <summary>旧版纯路径记录，仅用于启动时迁移到 Projects；新添加不再写入。</summary>
+    public List<string> ProjectDirectories { get; set; } = new();
 
     // 源码编译（第一阶段：只编编辑器）。旧配置缺少这些字段时保持下面的默认值。
     public string BuildSourceDirectory { get; set; } = Path.Combine(DataDirectory, "src");

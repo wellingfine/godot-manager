@@ -37,7 +37,7 @@ GodotManager/
 ├─ Program.cs                 入口、单实例守护、AppBuilder 配置
 ├─ App.axaml(.cs)             应用资源（FluentTheme、Godot 蓝主配色、全局样式）、生命周期
 ├─ MainWindow.axaml(.cs)      主界面、平台交互、双击启动、设置按钮
-├─ SettingsWindow.axaml(.cs)  设置弹窗（语言 / 安装目录 / 安装包策略）
+├─ SettingsWindow.axaml(.cs)  设置弹窗（语言 / 安装目录 / 安装包策略 / 托盘图标）
 ├─ AboutWindow.axaml(.cs)     关于窗口（版本 / 作者 / 仓库地址）
 ├─ ConfirmWindow.axaml(.cs)   卸载确认对话框
 ├─ GodotManager.csproj        目标框架与 NuGet 依赖
@@ -49,12 +49,16 @@ GodotManager/
 │  ├─ ReleaseCache.cs         版本列表缓存 DTO
 │  ├─ ToolInfo.cs             工具链检测结果行
 │  ├─ ModuleProject.cs        自定义 C++ 模块目录
+│  ├─ GodotProject.cs         Godot 项目目录（双击打开）
 │  └─ AppState.cs             持久化配置结构
 ├─ Services/
 │  ├─ ToolchainService.cs     检测 Python / SCons / C++ 编译器（git 仅展示）
 │  ├─ SourceService.cs        手动源码目录校验 + tag 解析 + 版本命名
 │  ├─ ModuleService.cs        模块目录校验 + 编译前后链接 / 清理 modules 目录
 │  ├─ ProcessRunner.cs        外部进程 / 日志流 / 取消（杀进程树）
+│  ├─ ProjectService.cs       项目目录校验 + 用绑定版本打开项目 + 聚焦已有窗口 + 扫描已打开编辑器
+│  ├─ ProcessCommandLineService.cs 跨平台读取进程命令行（识别外部启动的 Godot 实例）
+│  ├─ ProjectVersionService.cs 从 project.godot / csproj 识别引擎版本并匹配已安装版本
 │  ├─ BuildService.cs         SCons editor 编译 + 产物定位
 │  ├─ GodotArchiveService.cs  归档页抓取解析 + GodotVersionComparer
 │  ├─ DownloadService.cs      下载直链构造 + 流式下载进度
@@ -66,7 +70,8 @@ GodotManager/
 │  └─ AppStateService.cs      state.json 读写与容错
 └─ ViewModels/
    ├─ MainWindowViewModel.cs       版本列表 / 下载 / 安装 / 启动的主状态机
-   └─ MainWindowViewModel.Build.cs 源码编译面板的分部状态机（同一个 VM）
+   ├─ MainWindowViewModel.Build.cs 源码编译面板的分部状态机（同一个 VM）
+   └─ MainWindowViewModel.Projects.cs 项目管理面板的分部状态机（同一个 VM）
 ```
 
 注意：`GodotVersionComparer`（语义化版本比较、主版本提取）定义在 `Services/GodotArchiveService.cs` 文件内，与 `GodotArchiveService` 同属 `GodotManager.Services` 命名空间，没有独立文件。
@@ -85,7 +90,7 @@ GodotManager/
 | `LocalizationService` | 单例，持有 `Zh` / `En` 文本字典；`SetLanguage()` 通知所有字符串属性刷新，`F(key, args)` 格式化带参数文案 |
 | `ShellService` | 跨平台打开链接与目录：Windows `UseShellExecute` / `explorer.exe`、macOS `open`、Linux `xdg-open`；`CreateOpenCommand()` 可单独验证各平台命令 |
 | `MainWindowViewModel` | 加载 / 缓存 / 刷新节流 / 筛选 / 排序 / tab / 下载 / 安装 / 启动 / 卸载 / 换目录 / 设置项的全部状态机 |
-| `SettingsWindow` | 复用主 VM 作为 DataContext，配置语言 / 安装位置 / 安装包策略，改动即时生效；底部可打开关于窗口 |
+| `SettingsWindow` | 复用主 VM 作为 DataContext，配置语言 / 安装位置 / 安装包策略 / 托盘图标显示，改动即时生效；底部可打开关于窗口 |
 | `AppInfo` / `AboutWindow` | 集中保存作者、仓库地址与版本号；关于窗口复用主 VM 的本地化，仓库链接走 `ShellService` |
 | `MainWindow.axaml.cs` | `StorageProvider` 文件夹选择、`ConfirmWindow` 对话框、双击启动、打开设置窗口 |
 
@@ -111,11 +116,14 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 | `UseMono` | bool | 主界面「.NET 版」勾选状态，默认 `true` |
 | `SelectedMajor` | int? | 主版本 tab 选中项（`null` = 全部），随启动恢复 |
 | `DeleteArchiveAfterInstall` | bool | 安装包策略：`false` = 保留 30 天（默认），`true` = 安装完成后立即删除 |
+| `ShowTrayIcon` | bool | 是否显示系统托盘图标，默认 `true`；取消勾选后关闭主窗口直接退出程序 |
 | `TempFileRetentionDays` | int | 安装包保留天数，默认 `30` |
 | `CacheExpirationDays` | int | 版本列表缓存有效期（天），默认 `2` |
 | `RefreshCooldownSeconds` | int | 两次刷新联网的最小间隔（秒），默认 `30` |
 | `ShowStable` / `ShowRc` / `ShowBeta` / `ShowDev` / `ShowAlpha` | bool | 发布类型筛选；默认前三个为 `true`，`ShowDev` / `ShowAlpha` 为 `false`，全部持久化到 `state.json` |
 | `Installed` | `InstalledVersion[]` | 所有发现过的安装记录（跨目录保留，界面按当前目录过滤） |
+| `Projects` | `ProjectRecord[]` | 项目管理页的项目目录及其绑定版本 Id（`Path` + `VersionId`） |
+| `ProjectDirectories` | `string[]` | 旧版纯路径项目记录，启动时迁移到 `Projects` 后清空 |
 
 版本列表缓存文件：同目录的 `releases-cache.json`，结构为 `ReleaseCache`（`CachedAt` + `CachedRelease[]`）。只在联网解析成功后写入；文件损坏按「无缓存」处理，写失败不影响主流程。
 
@@ -140,7 +148,7 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 
 ## 源码编译（第一阶段：只编编辑器）
 
-主界面顶部开关在「版本列表 / 源码编译」两个视图间切换（同一个 `MainWindowViewModel`，编译部分放在分部文件 `MainWindowViewModel.Build.cs`），右侧「已安装」侧栏常驻，编译成功后直接看到新版本。
+主界面顶部开关在「版本列表 / 源码编译 / 项目管理」三个视图间切换（同一个 `MainWindowViewModel`，编译与项目部分分别放在分部文件 `MainWindowViewModel.Build.cs` / `MainWindowViewModel.Projects.cs`），右侧「已安装」侧栏常驻，编译成功后直接看到新版本。
 
 | 模块 | 职责 |
 | --- | --- |
@@ -159,6 +167,14 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 .NET 构建：编译选项里的 `.NET 版` 开关写入 `state.json` 的 `BuildDotNet`；开启后 `BuildService` 追加 `module_mono_enabled=yes`，SCons 成功后依次执行编辑器 `--headless --generate-mono-glue modules/mono/glue` 和 `python build_assemblies.py --godot-output-dir=<bin>`，`InstallService.InstallSourceBuild` 按 `_mono` 命名安装并复制 `GodotSharp/`，已安装记录 `IsMono=true` 显示 `.NET` 标签。任一步失败按编译失败处理并清理模块链接。
 
 导出模板：编译选项的 `template_debug` / `template_release` 开关写入 `state.json` 的 `BuildTemplateDebug` / `BuildTemplateRelease`；编辑器与 .NET 后置步骤完成后依次以对应 target 再跑 SCons（共用同一批模块链接），产物按 `version.py` 里的版本号装到 `export_templates/<版本>/`，失败只影响模板步骤并在状态栏提示，编辑器仍保留。
+
+## 项目管理
+
+左侧第三个标签「项目管理」用于登记本地 Godot 游戏项目目录：点添加按钮直接弹目录选择框，或把文件夹拖到项目管理面板上（`DragDrop.Drop` 取本地文件夹路径，多个目录依次添加）；选中目录后由 `ProjectService` 校验合法性（缺 `project.godot` 只标记无效、不阻止添加），并自动识别项目引擎版本、匹配已安装版本后绑定（见下）。项目以 `ProjectRecord`（路径 + 绑定版本 Id）存进 `state.json` 的 `Projects`，下次启动按 Id 找回版本并重建（版本被卸载则只留显示名）；旧版纯路径列表 `ProjectDirectories` 启动时一次性迁移到 `Projects` 并清空。双击项目行或点「打开项目」，用**添加时绑定的版本**（找不到则回退到直达版本）启动编辑器（`--path <目录> --editor`），因此异平台 / 失效版本会给出状态提示；macOS 官方 `.app` 用 `open -a <app> --args` 传参，自编译裸可执行文件直接启动。列表项内「移除」只删记录，不动磁盘文件，双击移除按钮不会冒泡成打开项目；项目名旁边只显示实际会用的版本名（`GodotProject.DisplayVersion`，自编译用 `CustomName` 因而含 `custom`），不再单列一行；底部「打开项目」按钮已去掉，改用窗口最下面状态栏显示当前打开目标（`ProjectOpenTargetText`）。项目打开时左侧图标由闭合文件夹换成打开文件夹样式并变绿（`IsOpen`），双击已打开项目走 `Focus()` 切到其窗口。
+
+**版本自动识别**：`ProjectVersionService` 读 `*.csproj` 的 `Godot.NET.Sdk/版本`（含 `PackageReference` 写法），返回整串 SDK 声明（如 `Godot.NET.Sdk/4.8.0-custom`）用于展示；没有 csproj 时读 `project.godot` 的 `config/features=PackedStringArray("4.4", ...)`。`MatchInstalled()` 取斜杠后的版本部分先按版本名精确匹配（`DisplayName` / `CustomName` / `Version-Flavor`，可命中自编译的 custom 版本），再按完整数字段匹配 `InstalledVersion.Version`，最后按「主.次」匹配。打开/添加时版本优先级为：**自动识别并匹配到的已安装版本 → 项目绑定版本 → 右侧选中版本 → 直达版本**，因此右侧已选中版本时不会再被要求重新选择。启动、安装列表变化、切换语言都会调用 `RefreshProjects()`；标题旁显示 `DisplayVersion`（优先识别到的 SDK 串，其次绑定的版本名）；匹配成功时状态栏追加 `StatusProjectAutoMatched`。
+
+打开项目时 `ProjectService.TryOpen()` 返回启动的 `Process`，VM 按规范化路径存进 `_openProcesses` 并把 `GodotProject.IsOpen` 置 true（列表项名称变绿）；进程 `Exited` 事件经注入的 `Action<Action>`（`Dispatcher.UIThread.Post`）切回 UI 线程清除跟踪与绿色标记，移除项目只放弃跟踪、不关闭进程。另外 VM 用 2 秒定时器（`StartEditorScan` / `ScanEditorsAsync`）周期性调用 `ProjectService.FindOpenProjectEditors()`：通过 `ProcessCommandLineService` 读取 Godot 进程命令行（Windows PEB、Linux `/proc`、macOS `ps`），解析 `--path <目录>`，只认带 `--editor` 且不带 `--editor-pid` 的编辑器进程（排除游戏调试实例），据此把外部/多个实例的打开状态同步到各项目 `IsOpen`；同一项目多实例优先取有窗口句柄的进程。再次双击已打开项目时不重复启动：`TryFocusProject()` 优先用跟踪的 `Process`，否则按扫描到的 pid 取进程，`ProjectService.Focus()` 取 `MainWindowHandle`，Windows 下复用 `SingleInstance.FocusExistingWindow()` 置前，窗口尚未就绪时只提示不重开；其它平台暂无统一置前 API，返回 false 由状态栏提示。三个视图通过 `IsVersionListView` / `IsBuildView` / `IsProjectView` 互斥切换，右侧侧栏常驻以便在项目管理页选版本。
 
 ## 设计取舍与限制
 

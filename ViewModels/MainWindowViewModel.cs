@@ -21,6 +21,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly ReleaseCacheService _cacheService = new();
     private readonly Func<string?, Task<string?>> _pickFolder;
     private readonly Func<string, string, Task<bool>> _confirm;
+    private readonly Action<Action> _runOnUi;
     private CancellationTokenSource? _downloadCts;
     private int _expiredDownloadsCleaned;
     private bool _rebuildingGroups;
@@ -80,6 +81,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private MajorGroup? _selectedMajor;
     [ObservableProperty] private bool _useMono = true;
     [ObservableProperty] private bool _deleteArchiveAfterInstall;
+    [ObservableProperty] private bool _showTrayIcon = true;
     [ObservableProperty] private int _languageIndex;
     [ObservableProperty] private int _deletePolicyIndex;
     [ObservableProperty] private string _installDirectory = string.Empty;
@@ -109,16 +111,18 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isDownloading;
 
     public MainWindowViewModel(Func<string?, Task<string?>> pickFolder,
-        Func<string, string, Task<bool>> confirm)
+        Func<string, string, Task<bool>> confirm, Action<Action> runOnUi)
     {
         _pickFolder = pickFolder;
         _confirm = confirm;
+        _runOnUi = runOnUi;
 
         L.SetLanguage(_stateService.State.Language);
         _isDarkTheme = _stateService.State.Theme == "dark";
         App.ApplyTheme(_isDarkTheme);
         InstallDirectory = _stateService.State.InstallDirectory;
         _deleteArchiveAfterInstall = _stateService.State.DeleteArchiveAfterInstall;
+        _showTrayIcon = _stateService.State.ShowTrayIcon;
         _deletePolicyIndex = _deleteArchiveAfterInstall ? 1 : 0;
         _useMono = _stateService.State.UseMono;
         _languageIndex = _stateService.State.Language == "en" ? 1 : 0;
@@ -151,6 +155,7 @@ public partial class MainWindowViewModel : ObservableObject
             InstallDirectory, _stateService.State.TempFileRetentionDays);
         RefreshInstalled();
         InitializeBuild();
+        InitializeProjects();
 
         _ = LoadReleasesCommand.ExecuteAsync(null);
     }
@@ -164,7 +169,10 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedSummaryText));
         OnPropertyChanged(nameof(DefaultVersionText));
         OnPropertyChanged(nameof(DefaultVersionHint));
+        OnPropertyChanged(nameof(ProjectCountText));
+        OnPropertyChanged(nameof(ProjectOpenTargetText));
         RefreshInstalled();
+        RefreshProjects();
         Status = L.T("StatusSettingsSaved");
     }
 
@@ -211,6 +219,13 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _stateService.State.DeleteArchiveAfterInstall = value;
         _stateService.Save();
+    }
+
+    partial void OnShowTrayIconChanged(bool value)
+    {
+        _stateService.State.ShowTrayIcon = value;
+        _stateService.Save();
+        App.ApplyTrayVisibility(value);
     }
 
     partial void OnShowStableChanged(bool value) => OnChannelFilterChanged();
@@ -345,6 +360,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         SyncDefaultVersion();
+        RefreshProjects();
         _stateService.Save();
     }
 
@@ -370,6 +386,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         OnPropertyChanged(nameof(DefaultVersionText));
         OnPropertyChanged(nameof(DefaultVersionHint));
+        OnPropertyChanged(nameof(ProjectOpenTargetText));
         DefaultVersionChanged?.Invoke(this, EventArgs.Empty);
     }
 
