@@ -52,6 +52,7 @@ dotnet build               # 只编译
 | 增加新的界面命令 | VM 加 `[RelayCommand]` 方法 → XAML 绑定生成的 `XxxCommand` |
 | 换下载来源 / 适配官网下载页改版 | `DownloadLinkService`（`PlatformBlockRegex` / `ButtonRegex` / `Parse`）与 `CreateClient`（UA、超时） |
 | 源码编译 / 自定义 C++ 模块 | `ViewModels/MainWindowViewModel.Build.cs`（面板状态机与命令）、`MainWindow.axaml` 的编译面板、`Services/ToolchainService.cs`（检测项）、`Services/SourceService.cs`（源码目录校验与版本命名规则）、`Services/ModuleService.cs`（模块校验与 `modules/` 链接/清理）、`Services/ProcessRunner.cs`（进程/日志/取消）、`Services/BuildService.cs`（SCons 参数）、`Services/InstallService.cs` 的 `InstallSourceBuild` 与 `Scan` 跳过目录、`Services/PlatformService.cs` 的目录命名与 `GetSconsPlatform` |
+| 改项目管理 / 多选添加 / 空状态 | `ViewModels/MainWindowViewModel.Projects.cs`（`AddProjectAsync` / `AddProjectFromPath` / `HasNoProjects`）、`MainWindow.axaml.cs`（`PickFoldersAsync` 的 `AllowMultiple=true`）、`MainWindow.axaml` 的项目面板（`Button.projectRemove` 垃圾桶图标、空状态 StackPanel、底部按钮左对齐） |
 | 换程序 / 窗口图标 | 改根目录 `Icon.svg` 后重新导出 `Assets/Icon.ico`（多尺寸 ico），`GodotManager.csproj` 的 `<ApplicationIcon>` 已指向它；详见 [build.md](build.md#程序图标) |
 
 ### 加一个平台的最小改造顺序
@@ -67,20 +68,23 @@ dotnet build               # 只编译
 目前没有单元测试项目，改动后建议按下列步骤回归：
 
 1. `dotnet build` 无错误无警告（含 XAML 编译）。
-2. `dotnet run`，状态栏显示已获取版本数量；左侧竖向 tab 出现 `全部 / 4.x / 3.x / 2.x / 1.x`，切换 tab 后列表随之筛选。
-3. 搜索关键字、切换 Stable / RC / Beta / Dev / Alpha 复选框、刷新，确认排序始终按版本号降序、选中 tab 保留；默认勾前三个（Stable / RC / Beta），Dev / Alpha 不勾。
+2. `dotnet run`，状态栏显示已获取版本数量；「可用版本」页出现主版本分段 `全部 / 4.x / 3.x / 2.x / 1.x`，切换分段后列表随之筛选。
+3. 搜索关键字、切换 Stable / RC / Beta / Dev / Alpha 复选框、刷新，确认排序始终按版本号降序、选中分段保留；默认勾前三个（Stable / RC / Beta），Dev / Alpha 不勾。
 4. 指定一个含已有 Godot 目录的安装目录，确认「已安装」列出这些版本（含手动解压的、`.NET` 版与标准版）。
 5. 下载一个体积较小的版本（如 `4.0-stable` 约 49 MB），检查进度、取消、`downloads` 目录中的 zip、解压目录与主 exe。
 6. 在设置窗口把安装包策略分别切到「保留 30 天」与「安装完成后立即删除」各下一次，确认 zip 保留 / 删除行为；构造一个 40 天前的 `.zip` 放进 `downloads`，重启程序确认被清理，而新 zip 与安装目录根目录下的 zip 保留。
 7. 「启动」能拉起 Godot，「打开目录」能打开资源管理器，「卸载」弹出确认并只删除对应版本目录。
 8. 重启程序确认 `state.json` 中的记录与界面一致。
 9. 删除 `releases-cache.json` 后启动，确认联网拉取并重新生成缓存；再次启动应从缓存加载；连续点两次刷新图标，第二次状态栏应提示「距上次刷新不足 30 秒，已从本地缓存解析」。
-10. 打开右上角设置图标：中文 / English 切换后标题、按钮、tab、状态栏应立即换语言；改安装目录与安装包策略后关闭再打开保持一致；重启程序确认 `.NET 版`、Beta / Dev 勾选、主版本 tab 仍是上次状态。
-11. 点击副标题里的官网链接应打开浏览器；点击设置窗口里的安装目录应打开文件浏览器；核对 `ShellService.CreateOpenCommand()` 在 Windows / Mac / Linux 分别生成 `explorer.exe` / `open` / `xdg-open`（Windows 打开 URL 走 `UseShellExecute`）。
+10. 打开右上角设置图标：中文 / English 切换后标题、按钮、分段、状态栏应立即换语言；改安装目录与安装包策略后关闭再打开保持一致；重启程序确认 `.NET 版`、Beta / Dev 勾选、主版本分段仍是上次状态。
+11. 点击状态栏右侧的官网链接应打开浏览器；点击设置窗口里的安装目录应打开文件浏览器；核对 `ShellService.CreateOpenCommand()` 在 Windows / Mac / Linux 分别生成 `explorer.exe` / `open` / `xdg-open`（Windows 打开 URL 走 `UseShellExecute`）。
 12. 勾选 / 取消「.NET 版」，确认在线版本列表项的蓝色 `.NET` 标签同步出现 / 消失；已安装列表名称只显示版本号，第二行显示 `.NET (Mono)` / `标准版`，不重复。
 13. 切到「源码编译」：工具链检测结果逐项显示；缺 Python / SCons / C++ 编译器时「开始编译」会提示缺失项（git 缺失不再阻断）；点「重新检测」可刷新。
 14. 浏览并指定一个含 `SConstruct` 的 Godot 源码目录；选一个版本 tag（如 `4.4.1-stable`），确认版本号框出现示例 `4.4.1-custom`，改成自己的版本号（如 `4.8.0-custom` 或 `4.8.0-rc.2`，前段须与源码一致）；添加一个含 `config.py` + `SCsub` 的模块目录（如 limboai），确认状态显示「已就绪」；添加一个缺少 `SCsub` 的目录，点开始应提示模块无效。
-15. 在装有 Python / SCons / 编译器的机器上实际编译一次：点开始后先弹出命名框（预填上一步的名字，可再改）；确认编译前模块目录出现在 `<源码>\modules\<模块名>`，结束后（成功、失败或取消）该链接均被清理，模块源目录本身不被删除；日志实时滚动、取消能终止进程树。
+15. 在装有 Python / SCons / 编译器的机器上实际编译一次：确认编译前模块目录出现在 `<源码>\modules\<模块名>`，结束后（成功、失败或取消）该链接均被清理，模块源目录本身不被删除；日志实时滚动、取消能终止进程树。
 16. 成功后确认安装目录根下出现 `Godot_v4.8.0-custom[_mono]_<平台>` 目录，已安装列表显示自定义名称与「自编译」标签，可「启动 / 打开目录 / 卸载」；源码目录与 `logs\` 不受影响。
 17. 编译失败时确认状态栏与日志末尾显示退出码 / 原因及日志文件路径；`logs\build-*.log` 内容完整。
 18. 重启程序确认 `state.json` 里的 `BuildSourceDirectory` / `BuildVersionName` / `BuildTag` / `BuildJobs` / `BuildModuleDirectories` 恢复，自编译版本仍出现在已安装列表且可直接启动。
+19. 切到「项目管理」，确认没有项目时列表区显示居中的图标与空状态提示；拖入文件夹仍能触发添加，空状态不拦截拖放。
+20. 点「添加项目目录」，一次选择多个含 `project.godot` 的目录，确认全部加入列表；重复选择同一个目录时只提示重复、不产生第二条记录。
+21. 悬停项目行确认行尾出现垃圾桶图标按钮，点击后只移除记录、不删除磁盘目录；底部项目数量与添加按钮与列表左对齐，状态栏的项目目标文字不被右侧链接挤占。

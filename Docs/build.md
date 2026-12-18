@@ -60,13 +60,13 @@ magick Icon.svg -background none -define icon:auto-resize=256,128,64,48,32,24,16
 生成可分发的目录（框架依赖，需目标机器有 .NET 10 运行时）：
 
 ```bash
-dotnet publish -c Release -o dist/GodotManager-0.2.0
+dotnet publish -c Release -o dist/GodotManager-0.4.0
 ```
 
 生成 Windows x64 自包含单文件（无需目标机器装运行时，体积较大）：
 
 ```bash
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist/GodotManager-0.2.0-win-x64
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist/GodotManager-0.4.0-win-x64
 ```
 
 实测产物：`GodotManager.exe` 约 85 MB，但 Avalonia 的原生依赖（`libSkiaSharp.dll`、`libHarfBuzzSharp.dll`、`av_libglesv2.dll` 等）**不会**被打进单文件，需要整个目录一起分发，不能只拷贝 exe。
@@ -82,12 +82,12 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 先发布，再压缩成单个 zip（排除 `.pdb` 可显著减小体积）：
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist/GodotManager-0.2.0-win-x64
-$files = Get-ChildItem -LiteralPath dist/GodotManager-0.2.0-win-x64 -File | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object { $_.FullName }
-Compress-Archive -Path $files -DestinationPath dist/GodotManager-0.2.0-win-x64.zip -Force
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist/GodotManager-0.4.0-win-x64
+$files = Get-ChildItem -LiteralPath dist/GodotManager-0.4.0-win-x64 -File | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object { $_.FullName }
+Compress-Archive -Path $files -DestinationPath dist/GodotManager-0.4.0-win-x64.zip -Force
 ```
 
-产物是 `dist/GodotManager-0.2.0-win-x64.zip`：解压后**整目录分发**（主 exe + 原生 DLL），不要把 exe 单独拷出去。目标机器无需安装 .NET 运行时。
+产物是 `dist/GodotManager-0.4.0-win-x64.zip`：解压后**整目录分发**（主 exe + 原生 DLL），不要把 exe 单独拷出去。目标机器无需安装 .NET 运行时。
 
 ## 一键打包脚本
 
@@ -140,8 +140,8 @@ Compress-Archive -Path $files -DestinationPath dist/GodotManager-0.2.0-win-x64.z
 ## 跨平台构建
 
 ```bash
-dotnet publish -c Release -r osx-arm64 --self-contained true -o dist/GodotManager-0.2.0-osx-arm64
-dotnet publish -c Release -r linux-x64 --self-contained true -o dist/GodotManager-0.2.0-linux-x64
+dotnet publish -c Release -r osx-arm64 --self-contained true -o dist/GodotManager-0.4.0-osx-arm64
+dotnet publish -c Release -r linux-x64 --self-contained true -o dist/GodotManager-0.4.0-linux-x64
 ```
 
 `UsePlatformDetect()` 让 Avalonia UI 在 macOS / Linux 启动，下载 / 解压 / 启动也已按平台适配，上述命令可得到对应平台的可运行程序。不过 `WinExe` + Windows 清单不会产生正规的 macOS `.app` bundle，正式分发 Godot Manager 自身仍需额外打包步骤。平台细节见 [architecture.md](architecture.md#平台支持现状)。
@@ -157,7 +157,7 @@ dotnet publish -c Release -r linux-x64 --self-contained true -o dist/GodotManage
 | `NU1301` / 还原失败 | 检查 NuGet 网络与代理 |
 | 界面版本列表为空 | 官网 HTML 结构变化导致正则失配，或网络不通；看状态栏错误，改 `GodotArchiveService.ReleaseRegex` |
 | 发布后列表为空但已安装版本消失 | 检查目标机器的 `state.json` 与 `InstallDirectory` 是否指向有效目录 |
-| Mac / Linux 上能开窗口但下载的东西用不了 | 尚未实现平台适配，见上文 |
+| Mac / Linux 下载或启动失败 | 先确认目标机器架构与发布 RID 一致；源码编译本身仅支持当前系统，不交叉编译，见 [architecture.md](architecture.md#平台支持现状) |
 
 ## 回归检查
 

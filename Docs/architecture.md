@@ -28,7 +28,7 @@ flowchart TD
 - **Services**：无 UI 依赖的纯逻辑（解析、下载、解压扫描、清理、配置读写）。
 - **Models**：纯数据对象，其中 `AppState` 同时是持久化契约。
 
-窗口相关的能力通过**委托注入**进入 ViewModel：`MainWindow.axaml.cs` 构造 VM 时传入 `Func<Task<string?>>`（文件夹选择）和 `Func<string, string, Task<bool>>`（确认框），因此 VM 不需要持有 `Window` / `IStorageProvider`。
+窗口相关的能力通过**委托注入**进入 ViewModel：`MainWindow.axaml.cs` 构造 VM 时传入文件夹选择器 `Func<string?, Task<IReadOnlyList<string>>>`（可多选，返回本地路径列表；单目录场景取第一项）和 `Func<string, string, Task<bool>>`（确认框），因此 VM 不需要持有 `Window` / `IStorageProvider`。
 
 ## 目录结构
 
@@ -45,7 +45,7 @@ GodotManager/
 ├─ Models/
 │  ├─ GodotRelease.cs         在线发布版本
 │  ├─ InstalledVersion.cs     已安装版本记录
-│  ├─ MajorGroup.cs           竖向 tab（全部 / 4.x / 3.x ...）
+│  ├─ MajorGroup.cs           主版本分段（全部 / 4.x / 3.x ...）
 │  ├─ ReleaseCache.cs         版本列表缓存 DTO
 │  ├─ ToolInfo.cs             工具链检测结果行
 │  ├─ ModuleProject.cs        自定义 C++ 模块目录
@@ -81,7 +81,7 @@ GodotManager/
 | 模块 | 职责 |
 | --- | --- |
 | `GodotArchiveService` | `FetchAsync()` 抓取归档页，`Parse()` 用正则提取版本号 / 类型 / 日期 / 下载页；去重后按版本号降序、日期降序排序 |
-| `GodotVersionComparer` | 逐段数值比较版本（`4.10 > 4.9 > 4.7.2 > 4.7`），`GetMajor()` 供竖向 tab 分组 |
+| `GodotVersionComparer` | 逐段数值比较版本（`4.10 > 4.9 > 4.7.2 > 4.7`），`GetMajor()` 供主版本分段筛选 |
 | `DownloadLinkService` | 抓版本下载页 HTML，按目标平台分组和 Standard / .NET 按钮取真实 `href`；`Parse()` 可单独验证解析结果 |
 | `DownloadService` | `DownloadAsync()` 流式写文件、节流上报进度、支持取消 |
 | `InstallService` | `GetTempZipPath()` 定位 `<安装目录>\downloads`；`Install()` 解压并定位主 exe；`Scan()` 扫描已有版本；`CleanupExpiredDownloads()` 清理过期安装包 |
@@ -89,17 +89,17 @@ GodotManager/
 | `ReleaseCacheService` | 读写 `releases-cache.json`，在 `GodotRelease` 与缓存 DTO 之间转换；读损坏或写失败都静默降级 |
 | `LocalizationService` | 单例，持有 `Zh` / `En` 文本字典；`SetLanguage()` 通知所有字符串属性刷新，`F(key, args)` 格式化带参数文案 |
 | `ShellService` | 跨平台打开链接与目录：Windows `UseShellExecute` / `explorer.exe`、macOS `open`、Linux `xdg-open`；`CreateOpenCommand()` 可单独验证各平台命令 |
-| `MainWindowViewModel` | 加载 / 缓存 / 刷新节流 / 筛选 / 排序 / tab / 下载 / 安装 / 启动 / 卸载 / 换目录 / 设置项的全部状态机 |
+| `MainWindowViewModel` | 加载 / 缓存 / 刷新节流 / 筛选 / 排序 / 主版本分段 / 下载 / 安装 / 启动 / 卸载 / 换目录 / 设置项的全部状态机 |
 | `SettingsWindow` | 复用主 VM 作为 DataContext，配置语言 / 安装位置 / 安装包策略 / 托盘图标显示，改动即时生效；底部可打开关于窗口 |
 | `AppInfo` / `AboutWindow` | 集中保存作者、仓库地址与版本号；关于窗口复用主 VM 的本地化，仓库链接走 `ShellService` |
-| `MainWindow.axaml.cs` | `StorageProvider` 文件夹选择、`ConfirmWindow` 对话框、双击启动、打开设置窗口 |
+| `MainWindow.axaml.cs` | `StorageProvider` 文件夹多选（`AllowMultiple=true`）、`ConfirmWindow` 对话框、双击启动、打开设置窗口 |
 
-ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动，缓存优先）、`RefreshReleasesCommand`（刷新图标，联网 + 30 秒节流）、`DownloadCommand`（接收列表项 `GodotRelease`，下载指定版本）、`CancelDownloadCommand`、`OpenNewsCommand`（打开该版本在归档页的 News 公告，缺少公告时回退到版本详情页）、`LaunchCommand`、`OpenFolderCommand`、`UninstallCommand`、`BrowseInstallDirectoryCommand`。
+ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动，缓存优先）、`RefreshReleasesCommand`（刷新图标，联网 + 30 秒节流）、`DownloadCommand`（接收列表项 `GodotRelease`，下载指定版本）、`CancelDownloadCommand`、`OpenNewsCommand`（打开该版本在归档页的 News 公告，缺少公告时回退到版本详情页）、`LaunchCommand`、`OpenFolderCommand`、`UninstallCommand`、`BrowseInstallDirectoryCommand`、`AddProjectCommand`（多选添加项目目录）、`RemoveProjectCommand`、`OpenProjectCommand`。
 
 ## 数据流
 
 1. **启动**：`Program.Main` 先用命名 Mutex 判重，非首个实例通过命名管道让已有窗口恢复并置前后退出（已有实例保持运行，Windows 下还会移交前台权限）；首个实例 → `App` → `MainWindow` 构造 VM（并在 UI 线程启动激活请求监听）→ VM 构造时读取 `state.json`、清理过期安装包、扫描安装目录并写入记录 → `LoadReleasesAsync()` 先读 `releases-cache.json`，缓存有效（默认 2 天内）则直接加载，否则联网拉取。
-2. **在线列表 / 刷新**：联网时 `FetchAsync()` 拿 HTML → `Parse()` 得到 `GodotRelease` 列表 → **成功后写入缓存** → `SetReleases()` 重建 tab 并筛选 → `FilteredReleases` 绑定 ListBox。点刷新图标会强制联网；若距上次「刷新触发的联网」不足 30 秒，则不发请求，直接从本地缓存重新解析。联网失败时回退到本地缓存（忽略过期），保证列表可用。
+2. **在线列表 / 刷新**：联网时 `FetchAsync()` 拿 HTML → `Parse()` 得到 `GodotRelease` 列表 → **成功后写入缓存** → `SetReleases()` 重建主版本分段并筛选 → `FilteredReleases` 绑定 ListBox。点刷新图标会强制联网；若距上次「刷新触发的联网」不足 30 秒，则不发请求，直接从本地缓存重新解析。联网失败时回退到本地缓存（忽略过期），保证列表可用。
 3. **下载安装**：先定平台与是否解压——主按钮传 `PlatformService.Current` 且 `extract=true`，下拉项传所点平台且 `extract=false` → `DownloadLinkService.GetDownloadUrlAsync()` 抓版本页按钮 href → `DownloadAsync()` 写入 `<安装目录>\downloads\*.zip`。`extract=true` 时：重复判断按「版本 + 类型 + 平台」比对（旧记录的 `Platform` 为空时从安装路径推断：`Godot_mono.app` → macOS、含 `linux` → Linux、其余 → Windows，避免本机 Windows 版挡住同版本 macOS 包），通过后才 `Install()` 按目标平台生成版本目录名（如 `Godot_v4.4.1-stable_mono_win64`）、解压并定位主程序，记录里写入 `Platform` 与带平台后缀的 `Id`（同一版本可装多个平台）→ 追加 `InstalledVersion` 并保存 → 按设置窗口里的安装包策略决定是否删除 zip（默认保留 30 天；取消或失败始终删除残缺文件）。`extract=false` 时：跳过重复判断，zip 始终保留，状态栏显示 `StatusDownloadedOnly` 提示保存位置，不解压、不写已安装记录。
 4. **扫描已有版本**：遍历安装目录的一级子目录（跳过 `downloads`），用 `GodotNameRegex` 从目录名 / 可执行文件名的平台后缀反推目标系统，按该平台规则找主程序；目录名不规范时依次尝试三种平台。根目录直接放的可执行文件也识别。按路径去重，UI 只显示位于当前安装目录下的记录，并显示平台标签。
 5. **启动 / 卸载**：先校验记录的 `Platform` 是否等于 `PlatformService.Current`，不一致则状态栏提示异平台包无法启动；Windows / Linux 用 `Process.Start` 启动记录的可执行文件（Linux 需可执行权限），macOS 用 `open -a` 打开 `.app`；卸载删除版本目录（若可执行文件就在安装目录根下，则只删该文件，避免删掉整个安装目录）。
@@ -114,7 +114,7 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 | `InstallDirectory` | string | 安装目录，默认 `%LOCALAPPDATA%\GodotManager\versions` |
 | `Language` | string | 界面语言 `zh` / `en`，默认 `zh`；切换立即生效 |
 | `UseMono` | bool | 主界面「.NET 版」勾选状态，默认 `true` |
-| `SelectedMajor` | int? | 主版本 tab 选中项（`null` = 全部），随启动恢复 |
+| `SelectedMajor` | int? | 主版本分段 选中项（`null` = 全部），随启动恢复 |
 | `DeleteArchiveAfterInstall` | bool | 安装包策略：`false` = 保留 30 天（默认），`true` = 安装完成后立即删除 |
 | `ShowTrayIcon` | bool | 是否显示系统托盘图标，默认 `true`；取消勾选后关闭主窗口直接退出程序 |
 | `TempFileRetentionDays` | int | 安装包保留天数，默认 `30` |
@@ -138,17 +138,17 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 - 下载链接：从版本下载页（`GodotRelease.DownloadPageUrl`）抓「Supported platforms」区域里目标平台按钮的真实 `href`，不在本地拼参数。目标平台由这次点击决定：主按钮走 `PlatformService.Current`，下拉项用 `PlatformService.Parse(CommandParameter)` 解析枚举名；没有选中状态、不持久化，`GetPagePlatformName(platform)` 给出页面分组名（Windows / macOS / Linux），按钮 class 含 `btn-download-primary--mono` 即 .NET 版。抓到的链接仍是 `https://downloads.godotengine.org/?...`，服务端 302 到官方对象存储。
 - 下载按钮：用 Avalonia 内置 `SplitButton`（继承 `ContentControl`）。主区域绑定 `DownloadCommand`，直接以 `PlatformService.Current` 下载当前系统版本；右侧箭头打开 `MenuFlyout`，三个 `MenuItem`（Windows / macOS / Linux）各自绑定 `DownloadForPlatformCommand`，`CommandParameter` 为枚举名字符串，点哪个就立即下载哪个平台。下拉里没有当前平台标记、也没有选中状态，不写 `state.json`，两个命令都汇入 `DownloadCoreAsync(release, platform)`。因 SplitButton 不是 Button，`App.axaml` 里 `.soft` 样式要单独写一份 `SplitButton.soft`。
 - 排序：在线列表与已安装列表都按语义化版本号降序；在线列表同版本号内按发布日期降序。
-- 主版本 tab：从解析结果按 `GetMajor()` 分组动态生成，不是硬编码。
+- 主版本分段：从解析结果按 `GetMajor()` 分组动态生成，不是硬编码；位于「可用版本」页顶部，与搜索框、.NET 开关和版本类型筛选同属一个筛选区。
 - 发布类型筛选：`stable` / `rc` / `beta` / `dev` / `alpha` 各有一个复选框（按此顺序），默认勾前三个；`ApplyFilter()` 统一走 `IsChannelEnabled(channel)`，勾选状态持久化到 `state.json`。旧配置缺少 `ShowStable` 时由 `AppStateService.Load()` 一次性迁移到新默认值。
-- `.NET` 标签：`GodotRelease.ShowDotNetTag` 由 VM 按 `UseMono` 在 `SetReleases()` 和 `OnUseMonoChanged()` 中同步，勾选变化时重建 `FilteredReleases` 让列表项重新绑定。
-- 列表项操作区：版本 DataTemplate 里「新闻 / 下载」按钮带 `rowAction` 类，`App.axaml` 的 `ListBoxItem:pointerover` 样式切换 `Opacity` / `IsHitTestVisible`（按钮始终占位，行高与列宽恒定，避免 hover 抖动）；下载按钮把当前项作为 `CommandParameter`，避免误下旧选中项。`.NET 版` 开关常驻搜索框左侧，直接绑定全局 `UseMono`。
+- `.NET` 标签：`GodotRelease.ShowDotNetTag` 由 VM 按 `UseMono` 在 `SetReleases()` 和 `OnUseMonoChanged()` 中同步，勾选变化时重建 `FilteredReleases` 让列表项重新绑定。`.NET` 开关位于「可用版本」页的主版本分段行右侧，不再常驻顶部工具栏或搜索框左侧。
+- 列表项操作区：版本 DataTemplate 里「新闻」按钮带 `rowAction` 类，`App.axaml` 的 `ListBoxItem:pointerover` 样式切换 `Opacity` / `IsHitTestVisible`（按钮始终占位，行高与列宽恒定，避免 hover 抖动）；新闻按钮把当前项作为 `CommandParameter`，避免误开旧选中项。搜索框旁的刷新按钮与版本类型筛选位于同一行，顶部标签只负责视图切换。
 - 缓存判定：`DateTime.Now - CachedAt > CacheExpirationDays` 视为过期；节流计时只统计「刷新触发的联网」，启动时的自动拉取不计入，因此启动后第一次点刷新仍会立即联网。
-- 国际化：`LocalizationService` 单例，XAML 绑定 `L.Xxx` 属性，状态栏等带参数文案用 `F(key, args)`；切换语言时通知所有字符串属性，并重建 tab / 已安装列表以刷新动态文本。搜索关键字不持久化（临时输入）；下载平台由每次点击决定（主按钮当前系统、下拉项对应平台），没有选中状态也不持久化；其余设置项全部持久化。
+- 国际化：`LocalizationService` 单例，XAML 绑定 `L.Xxx` 属性，状态栏等带参数文案用 `F(key, args)`；切换语言时通知所有字符串属性，并重建主版本分段 / 已安装列表以刷新动态文本。搜索关键字不持久化（临时输入）；下载平台由每次点击决定（主按钮当前系统、下拉项对应平台），没有选中状态也不持久化；其余设置项全部持久化。
 - 跨平台打开：链接与目录统一走 `ShellService`；Windows 用 `UseShellExecute` 打开 URL、`explorer.exe` 打开目录，macOS 用 `open`（Finder），Linux 用 `xdg-open`；参数放 `ArgumentList`，路径含空格也安全。
 
 ## 源码编译（第一阶段：只编编辑器）
 
-主界面顶部开关在「版本列表 / 源码编译 / 项目管理」三个视图间切换（同一个 `MainWindowViewModel`，编译与项目部分分别放在分部文件 `MainWindowViewModel.Build.cs` / `MainWindowViewModel.Projects.cs`），右侧「已安装」侧栏常驻，编译成功后直接看到新版本。
+主界面顶部三个按钮按「可用版本 / 项目管理 / 源码编译」顺序切换视图（同一个 `MainWindowViewModel`，编译与项目部分分别放在分部文件 `MainWindowViewModel.Build.cs` / `MainWindowViewModel.Projects.cs`），右侧「已安装」侧栏在可用版本与项目管理页常驻，编译成功后直接看到新版本。各视图内容统一左对齐到顶部按钮的左边缘；「可用版本」页内集中放置主版本分段、搜索、.NET 开关、版本类型筛选与刷新。
 
 | 模块 | 职责 |
 | --- | --- |
@@ -170,7 +170,7 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 
 ## 项目管理
 
-左侧第三个标签「项目管理」用于登记本地 Godot 游戏项目目录：点添加按钮直接弹目录选择框，或把文件夹拖到项目管理面板上（`DragDrop.Drop` 取本地文件夹路径，多个目录依次添加）；选中目录后由 `ProjectService` 校验合法性（缺 `project.godot` 只标记无效、不阻止添加），并自动识别项目引擎版本、匹配已安装版本后绑定（见下）。项目以 `ProjectRecord`（路径 + 绑定版本 Id）存进 `state.json` 的 `Projects`，下次启动按 Id 找回版本并重建（版本被卸载则只留显示名）；旧版纯路径列表 `ProjectDirectories` 启动时一次性迁移到 `Projects` 并清空。双击项目行或点「打开项目」，用**添加时绑定的版本**（找不到则回退到直达版本）启动编辑器（`--path <目录> --editor`），因此异平台 / 失效版本会给出状态提示；macOS 官方 `.app` 用 `open -a <app> --args` 传参，自编译裸可执行文件直接启动。列表项内「移除」只删记录，不动磁盘文件，双击移除按钮不会冒泡成打开项目；项目名旁边只显示实际会用的版本名（`GodotProject.DisplayVersion`，自编译用 `CustomName` 因而含 `custom`），不再单列一行；底部「打开项目」按钮已去掉，改用窗口最下面状态栏显示当前打开目标（`ProjectOpenTargetText`）。项目打开时左侧图标由闭合文件夹换成打开文件夹样式并变绿（`IsOpen`），双击已打开项目走 `Focus()` 切到其窗口。
+顶部第二个标签「项目管理」用于登记本地 Godot 游戏项目目录：点底部「添加项目目录」会打开多选文件夹对话框（`AllowMultiple=true`，多个目录逐个走 `AddProjectFromPath()`），或把文件夹拖到项目管理面板上（`DragDrop.Drop` 取本地文件夹路径）；项目为空时列表区显示居中的图标与提示空状态页，不拦截拖拽。选中目录后由 `ProjectService` 校验合法性（缺 `project.godot` 只标记无效、不阻止添加），并自动识别项目引擎版本、匹配已安装版本后绑定（见下）。项目以 `ProjectRecord`（路径 + 绑定版本 Id）存进 `state.json` 的 `Projects`，下次启动按 Id 找回版本并重建（版本被卸载则只留显示名）；旧版纯路径列表 `ProjectDirectories` 启动时一次性迁移到 `Projects` 并清空。双击项目行即用**添加时绑定的版本**（找不到则回退到直达版本）启动编辑器（`--path <目录> --editor`），因此异平台 / 失效版本会给出状态提示；macOS 官方 `.app` 用 `open -a <app> --args` 传参，自编译裸可执行文件直接启动。列表项行尾是垃圾桶图标按钮（悬停显示，带「移除」提示），「移除」只删记录、不动磁盘文件，双击它不会冒泡成打开项目；项目名旁边只显示实际会用的版本名（`GodotProject.DisplayVersion`，自编译用 `CustomName` 因而含 `custom`）；底部「打开项目」按钮已去掉，改用窗口最下面状态栏显示当前打开目标（`ProjectOpenTargetText`）。项目打开时左侧图标由闭合文件夹换成打开文件夹样式并变绿（`IsOpen`），双击已打开项目走 `Focus()` 切到其窗口。底部项目数量与添加按钮左对齐，与列表共用同一条左基准线。
 
 **版本自动识别**：`ProjectVersionService` 读 `*.csproj` 的 `Godot.NET.Sdk/版本`（含 `PackageReference` 写法），返回整串 SDK 声明（如 `Godot.NET.Sdk/4.8.0-custom`）用于展示；没有 csproj 时读 `project.godot` 的 `config/features=PackedStringArray("4.4", ...)`。`MatchInstalled()` 取斜杠后的版本部分先按版本名精确匹配（`DisplayName` / `CustomName` / `Version-Flavor`，可命中自编译的 custom 版本），再按完整数字段匹配 `InstalledVersion.Version`，最后按「主.次」匹配。打开/添加时版本优先级为：**自动识别并匹配到的已安装版本 → 项目绑定版本 → 右侧选中版本 → 直达版本**，因此右侧已选中版本时不会再被要求重新选择。启动、安装列表变化、切换语言都会调用 `RefreshProjects()`；标题旁显示 `DisplayVersion`（优先识别到的 SDK 串，其次绑定的版本名）；匹配成功时状态栏追加 `StatusProjectAutoMatched`。
 
@@ -202,4 +202,4 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 
 解压规则：Windows / Linux 剥掉包内同名外层目录，macOS 保留 `.app` bundle 结构；Unix 主机上会给主可执行文件补执行权限。启动规则：仅当记录平台与当前系统一致时允许启动，Windows / Linux 直接执行，macOS 用 `open -a` 打开 `.app`；异平台包只下载、不解压。扫描规则：从目录名 / 文件名的平台后缀自动识别，因此同一安装目录下混合的三个平台版本都能列出；`InstalledVersion.Platform` 为空的旧记录按当前系统处理。
 
-已跨平台的部分：Avalonia 的 `UsePlatformDetect()`、版本解析 / 排序 / tab / 下载进度 / 过期清理 / `LocalApplicationData` 配置路径，以及 `ShellService` 的「打开链接 / 打开目录」。仍需注意：`WinExe` + Windows 清单不会生成正规的 macOS `.app` bundle，正式分发 Godot Manager 自身仍需各平台打包步骤。
+已跨平台的部分：Avalonia 的 `UsePlatformDetect()`、版本解析 / 排序 / 主版本分段 / 下载进度 / 过期清理 / `LocalApplicationData` 配置路径，以及 `ShellService` 的「打开链接 / 打开目录」。仍需注意：`WinExe` + Windows 清单不会生成正规的 macOS `.app` bundle，正式分发 Godot Manager 自身仍需各平台打包步骤。
