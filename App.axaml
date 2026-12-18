@@ -338,6 +338,7 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+
         <Style Selector="ComboBox.jobs">
             <Setter Property="Background" Value="{DynamicResource SubtleBrush}" />
             <Setter Property="BorderThickness" Value="0" />

@@ -295,7 +295,7 @@ public partial class MainWindowViewModel
     {
         try
         {
-            var path = await _pickFolder(L.T("BuildSourceLabel"));
+            var path = (await _pickFolder(L.T("BuildSourceLabel"))).FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(path))
             {
                 BuildSourceDirectory = path;
@@ -312,7 +312,7 @@ public partial class MainWindowViewModel
     {
         try
         {
-            var path = await _pickFolder(null);
+            var path = (await _pickFolder(null)).FirstOrDefault();
             if (string.IsNullOrWhiteSpace(path))
             {
                 return;

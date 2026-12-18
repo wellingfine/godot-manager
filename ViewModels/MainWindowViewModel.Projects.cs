@@ -255,10 +255,10 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private async Task AddProjectAsync()
     {
-        string? path;
+        IReadOnlyList<string> paths;
         try
         {
-            path = await _pickFolder(L.ProjectFolderTitle);
+            paths = await _pickFolder(L.ProjectFolderTitle);
         }
         catch (Exception exception)
         {
@@ -266,12 +266,10 @@ public partial class MainWindowViewModel
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(path))
+        foreach (var path in paths)
         {
-            return;
+            AddProjectFromPath(path);
         }
-
-        AddProjectFromPath(path);
     }
 
     /// <summary>按目录路径添加项目（选择目录或拖拽目录共用）。</summary>

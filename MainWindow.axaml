@@ -13,60 +13,22 @@
         Background="{DynamicResource SurfaceBrush}">
     <Border Background="{DynamicResource SurfaceBrush}">
         <Grid RowDefinitions="Auto,1,*,Auto">
-            <!-- 工具栏 -->
+            <!-- 顶部视图切换 -->
             <Grid Grid.Row="0" Margin="16,14,12,12"
-                  ColumnDefinitions="Auto,16,260,16,Auto,16,Auto,*,Auto">
-                <ListBox Grid.Column="0" Classes="segments" Background="Transparent" BorderThickness="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         ItemsSource="{Binding MajorGroups}" SelectedItem="{Binding SelectedMajor}">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type models:MajorGroup}">
-                            <TextBlock Text="{Binding Label}" FontSize="13" TextAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <Border Grid.Column="2" Classes="searchBox">
-                    <Grid ColumnDefinitions="Auto,*">
-                        <PathIcon Grid.Column="0" Width="14" Height="14" Margin="11,0,0,0"
-                                  Foreground="{DynamicResource MutedTextBrush}"
-                                  Data="M10 2a8 8 0 1 0 4.9 14.3l5 5 1.4-1.4-5-5A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z" />
-                        <TextBox Grid.Column="1" Classes="search" Margin="8,0,10,0"
-                                 VerticalAlignment="Center" Text="{Binding SearchText}"
-                                 PlaceholderText="{Binding L.SearchPlaceholder}" />
-                    </Grid>
-                </Border>
-
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Classes="muted" Text="{Binding L.DotNetLabel}" VerticalAlignment="Center" />
-                    <ToggleSwitch Classes="switch" IsChecked="{Binding UseMono}" VerticalAlignment="Center" />
+                  ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <ToggleButton Classes="segmentTab" Content="{Binding L.AvailableLabel}"
+                                  IsChecked="{Binding IsVersionListView, Mode=TwoWay}"
+                                  VerticalAlignment="Center" />
+                    <ToggleButton Classes="segmentTab" Content="{Binding L.ProjectViewLabel}"
+                                  IsChecked="{Binding IsProjectView, Mode=TwoWay}"
+                                  VerticalAlignment="Center" />
+                    <ToggleButton Classes="segmentTab" Content="{Binding L.BuildViewLabel}"
+                                  IsChecked="{Binding IsBuildView, Mode=TwoWay}"
+                                  VerticalAlignment="Center" />
                 </StackPanel>
 
-                <Button Grid.Column="6" Classes="filter" ToolTip.Tip="{Binding L.ChannelTooltip}">
-                    <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                            <MenuItem Header="Stable" ToggleType="CheckBox" StaysOpenOnClick="True"
-                                      IsChecked="{Binding ShowStable, Mode=TwoWay}" />
-                            <MenuItem Header="RC" ToggleType="CheckBox" StaysOpenOnClick="True"
-                                      IsChecked="{Binding ShowRc, Mode=TwoWay}" />
-                            <MenuItem Header="Beta" ToggleType="CheckBox" StaysOpenOnClick="True"
-                                      IsChecked="{Binding ShowBeta, Mode=TwoWay}" />
-                            <MenuItem Header="Dev" ToggleType="CheckBox" StaysOpenOnClick="True"
-                                      IsChecked="{Binding ShowDev, Mode=TwoWay}" />
-                            <MenuItem Header="Alpha" ToggleType="CheckBox" StaysOpenOnClick="True"
-                                      IsChecked="{Binding ShowAlpha, Mode=TwoWay}" />
-                        </MenuFlyout>
-                    </Button.Flyout>
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding ChannelSummaryText}" VerticalAlignment="Center" />
-                        <PathIcon Width="10" Height="10" Foreground="{DynamicResource MutedTextBrush}"
-                                  Data="M7 9.5l5 5 5-5H7z" />
-                    </StackPanel>
-                </Button>
-
-                <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                     <Button Classes="icon" Width="30" Height="30"
                             ToolTip.Tip="{Binding L.SettingsTooltip}" Click="SettingsButton_Click">
                         <PathIcon Width="16" Height="16" Foreground="{DynamicResource MutedTextBrush}"
@@ -90,39 +52,74 @@
 
             <!-- 内容区 -->
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
-                <Grid Grid.Column="0" RowDefinitions="Auto,*" Margin="16,24,12,12">
-                    <Grid Grid.Row="0" Margin="0,0,0,10">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <ToggleButton Classes="segmentTab" Content="{Binding L.AvailableLabel}"
-                                          IsChecked="{Binding IsVersionListView, Mode=TwoWay}"
-                                          VerticalAlignment="Center" />
-                            <ToggleButton Classes="segmentTab" Content="{Binding L.BuildViewLabel}"
-                                          IsChecked="{Binding IsBuildView, Mode=TwoWay}"
-                                          VerticalAlignment="Center" />
-                            <ToggleButton Classes="segmentTab" Content="{Binding L.ProjectViewLabel}"
-                                          IsChecked="{Binding IsProjectView, Mode=TwoWay}"
-                                          VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Grid.Row="1">
+                <Grid Grid.Column="0" Margin="16,12,12,12">
                         <DockPanel IsVisible="{Binding IsVersionListView}">
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="16,0,0,10">
-                        <TextBlock Grid.Column="0" Classes="section" Text="{Binding L.AvailableLabel}"
-                                   VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="icon" Width="28" Height="28" Margin="6,0,0,0"
-                                VerticalAlignment="Center"
-                                Command="{Binding RefreshReleasesCommand}"
-                                ToolTip.Tip="{Binding L.RefreshTooltip}">
-                            <PathIcon Width="16" Height="16" Foreground="{DynamicResource MutedTextBrush}"
-                                      Data="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
-                        </Button>
-                        <TextBlock Grid.Column="3" Classes="muted" Text="{Binding FilteredCountText}"
-                                   VerticalAlignment="Center" />
+                    <Grid DockPanel.Dock="Top" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,16,Auto">
+                            <ListBox Grid.Column="0" Classes="segments" Background="Transparent" BorderThickness="0"
+                                     Padding="0" Margin="0" HorizontalAlignment="Left"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                     ItemsSource="{Binding MajorGroups}" SelectedItem="{Binding SelectedMajor}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type models:MajorGroup}">
+                                        <TextBlock Text="{Binding Label}" FontSize="13" TextAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding FilteredCountText}"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8"
+                                        VerticalAlignment="Center">
+                                <TextBlock Classes="muted" Text="{Binding L.DotNetLabel}" VerticalAlignment="Center" />
+                                <ToggleSwitch Classes="switch" IsChecked="{Binding UseMono}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="0,8,0,0" ColumnDefinitions="*,8,Auto,8,Auto">
+                            <Border Grid.Column="0" Classes="searchBox">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <PathIcon Grid.Column="0" Width="14" Height="14" Margin="11,0,0,0"
+                                              Foreground="{DynamicResource MutedTextBrush}"
+                                              Data="M10 2a8 8 0 1 0 4.9 14.3l5 5 1.4-1.4-5-5A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z" />
+                                    <TextBox Grid.Column="1" Classes="search" Margin="8,0,10,0"
+                                             VerticalAlignment="Center" Text="{Binding SearchText}"
+                                             PlaceholderText="{Binding L.SearchPlaceholder}" />
+                                </Grid>
+                            </Border>
+                            <Button Grid.Column="2" Classes="icon" Width="36" Height="36"
+                                    Command="{Binding RefreshReleasesCommand}"
+                                    ToolTip.Tip="{Binding L.RefreshTooltip}">
+                                <PathIcon Width="16" Height="16" Foreground="{DynamicResource MutedTextBrush}"
+                                          Data="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+                            </Button>
+                            <Button Grid.Column="4" Classes="filter" VerticalAlignment="Center"
+                                    ToolTip.Tip="{Binding L.ChannelTooltip}">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                        <MenuItem Header="Stable" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                                  IsChecked="{Binding ShowStable, Mode=TwoWay}" />
+                                        <MenuItem Header="RC" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                                  IsChecked="{Binding ShowRc, Mode=TwoWay}" />
+                                        <MenuItem Header="Beta" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                                  IsChecked="{Binding ShowBeta, Mode=TwoWay}" />
+                                        <MenuItem Header="Dev" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                                  IsChecked="{Binding ShowDev, Mode=TwoWay}" />
+                                        <MenuItem Header="Alpha" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                                  IsChecked="{Binding ShowAlpha, Mode=TwoWay}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding ChannelSummaryText}" VerticalAlignment="Center" />
+                                    <PathIcon Width="10" Height="10" Foreground="{DynamicResource MutedTextBrush}"
+                                              Data="M7 9.5l5 5 5-5H7z" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                     </Grid>
 
                     <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding SelectedSummaryText}" Classes="muted"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <SplitButton Grid.Column="1" Classes="soft" Content="{Binding L.DownloadExtract}"
                                      Command="{Binding DownloadCommand}"
                                      CommandParameter="{Binding SelectedRelease}"
@@ -187,7 +184,7 @@
                         <ScrollViewer IsVisible="{Binding IsBuildView}"
                                       HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto">
-                            <StackPanel Spacing="12" Margin="16,0,12,16">
+                            <StackPanel Spacing="12" Margin="0,0,12,16">
                                 <Grid ColumnDefinitions="*,320">
                                     <!-- 左列：源码 / 版本 / 编译选项 -->
                                     <StackPanel Grid.Column="0" Spacing="12" Margin="0,0,12,0">
@@ -477,16 +474,17 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <DockPanel IsVisible="{Binding IsProjectView}" Margin="16,0,12,16"
+                        <DockPanel IsVisible="{Binding IsProjectView}" Margin="0,0,12,0"
                                    DragDrop.AllowDrop="True"
                                    DragDrop.DragOver="ProjectView_DragOver"
                                    DragDrop.Drop="ProjectView_Drop">
                             <TextBlock DockPanel.Dock="Top" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                                       Margin="0,0,0,10" Text="{Binding L.ProjectHint}" />
-                            <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" ColumnDefinitions="*,Auto">
+                                       Margin="10,12,0,10" Text="{Binding L.ProjectHint}" />
+                            <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" ColumnDefinitions="Auto,8,Auto,*">
                                 <TextBlock Text="{Binding ProjectCountText}" Classes="tag"
                                            VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Classes="soft" Padding="16,9"
+                                <Button Grid.Column="2" Classes="soft" Padding="16,9"
+                                        HorizontalAlignment="Left"
                                         Command="{Binding AddProjectCommand}"
                                         ToolTip.Tip="{Binding L.ProjectAdd}">
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -535,21 +533,35 @@
                                                                Foreground="{DynamicResource WarningBrush}"
                                                                IsVisible="{Binding !IsValid}" />
                                                 </StackPanel>
-                                                <Button Grid.Column="2" Classes="subtle projectRemove" Margin="8,0,0,0"
-                                                        Content="{Binding $parent[Window].DataContext.L.ProjectRemove}"
+                                                <Button Grid.Column="2" Classes="icon projectRemove"
+                                                        Width="28" Height="28" Margin="8,0,0,0"
+                                                        ToolTip.Tip="{Binding $parent[Window].DataContext.L.ProjectRemove}"
                                                         Command="{Binding $parent[Window].DataContext.RemoveProjectCommand}"
                                                         CommandParameter="{Binding}"
-                                                        DoubleTapped="ProjectAction_DoubleTapped" />
+                                                        DoubleTapped="ProjectAction_DoubleTapped">
+                                                    <PathIcon Width="14" Height="14"
+                                                              Foreground="{DynamicResource MutedTextBrush}"
+                                                              Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <TextBlock Text="{Binding L.ProjectNoProjects}" Classes="muted" TextAlignment="Center"
-                                           VerticalAlignment="Center" IsHitTestVisible="False"
-                                           IsVisible="{Binding HasNoProjects}" />
+                                <StackPanel IsVisible="{Binding HasNoProjects}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Spacing="12" MaxWidth="360" IsHitTestVisible="False">
+                                    <Border Width="64" Height="64" CornerRadius="18"
+                                            Background="{DynamicResource SubtleBrush}"
+                                            HorizontalAlignment="Center">
+                                        <PathIcon Width="28" Height="28"
+                                                  Foreground="{DynamicResource MutedTextBrush}"
+                                                  Data="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2zM19 13h-3v3h-2v-3h-3v-2h3V8h2v3h3v2z" />
+                                    </Border>
+                                    <TextBlock Text="{Binding L.ProjectNoProjects}" Classes="muted"
+                                               FontSize="13" TextAlignment="Center" TextWrapping="Wrap" />
+                                </StackPanel>
                             </Grid>
                         </DockPanel>
-                    </Grid>
                 </Grid>
 
                 <Border Grid.Column="1" Width="320" Margin="0,12,12,12" CornerRadius="12"
@@ -636,37 +648,37 @@
             <StackPanel Grid.Row="3">
                 <Border IsVisible="{Binding HasDownloadFailure}"
                         Background="{DynamicResource SubtleBrush}" Padding="16,8,16,8">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="muted" FontSize="12" Text="{Binding DownloadFailureReason}"
-                                   TextWrapping="Wrap" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Classes="muted" FontSize="12" Text="{Binding L.SourcePageLabel}" />
-                            <Button Classes="link" MaxWidth="800" HorizontalContentAlignment="Left"
-                                    Command="{Binding OpenUrlCommand}"
-                                    CommandParameter="{Binding DownloadSourcePageUrl}">
-                                <TextBlock Text="{Binding DownloadSourcePageUrl}" TextWrapping="Wrap" />
-                            </Button>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Classes="muted" FontSize="12" Text="{Binding L.FileUrlLabel}" />
-                            <Button Classes="link" MaxWidth="800" HorizontalContentAlignment="Left"
-                                    Command="{Binding OpenUrlCommand}"
-                                    CommandParameter="{Binding DownloadFileUrl}">
-                                <TextBlock Text="{Binding DownloadFileUrl}" TextWrapping="Wrap" />
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
+                    <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="80,*">
+                        <TextBlock Grid.ColumnSpan="2" Classes="muted" FontSize="12"
+                                   Text="{Binding DownloadFailureReason}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="1" Classes="muted" FontSize="12"
+                                   Text="{Binding L.SourcePageLabel}" VerticalAlignment="Center" />
+                        <Button Grid.Row="1" Grid.Column="1" Classes="link" MaxWidth="800"
+                                HorizontalContentAlignment="Left" VerticalAlignment="Center"
+                                Command="{Binding OpenUrlCommand}"
+                                CommandParameter="{Binding DownloadSourcePageUrl}">
+                            <TextBlock Text="{Binding DownloadSourcePageUrl}" TextWrapping="Wrap" />
+                        </Button>
+                        <TextBlock Grid.Row="2" Classes="muted" FontSize="12" Margin="0,4,0,0"
+                                   Text="{Binding L.FileUrlLabel}" VerticalAlignment="Center" />
+                        <Button Grid.Row="2" Grid.Column="1" Classes="link" MaxWidth="800" Margin="0,4,0,0"
+                                HorizontalContentAlignment="Left" VerticalAlignment="Center"
+                                Command="{Binding OpenUrlCommand}"
+                                CommandParameter="{Binding DownloadFileUrl}">
+                            <TextBlock Text="{Binding DownloadFileUrl}" TextWrapping="Wrap" />
+                        </Button>
+                    </Grid>
                 </Border>
                 <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerBrush}"
                         Padding="16,8,16,10">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="muted" FontSize="12" Text="{Binding Status}"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Margin="16,0,0,0"
                                    Text="{Binding ProjectOpenTargetText}"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    IsVisible="{Binding IsProjectView}" />
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="3"
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="3"
                                     VerticalAlignment="Center" Margin="16,0,0,0">
                             <TextBlock Classes="muted" FontSize="12" Text="{Binding L.SubtitlePrefix}"
                                        VerticalAlignment="Center" />

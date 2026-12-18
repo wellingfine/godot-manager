@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -16,19 +17,22 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = new MainWindowViewModel(PickFolderAsync, ConfirmAsync,
+        DataContext = new MainWindowViewModel(PickFoldersAsync, ConfirmAsync,
             action => Dispatcher.UIThread.Post(action));
     }
 
-    private async Task<string?> PickFolderAsync(string? title)
+    private async Task<IReadOnlyList<string>> PickFoldersAsync(string? title)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = title ?? "选择 Godot 安装目录",
-            AllowMultiple = false
+            AllowMultiple = true
         });
 
-        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        return folders.Select(folder => folder.TryGetLocalPath())
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => path!)
+            .ToList();
     }
 
     private Task<bool> ConfirmAsync(string title, string message) =>
