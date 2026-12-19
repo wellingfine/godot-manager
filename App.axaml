@@ -215,12 +215,12 @@
         <Style Selector="ListBox.project TextBlock.version.isOpen">
             <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
         </Style>
-        <!-- 项目行的移除按钮：hover 时才出现，始终占位避免行跳动 -->
-        <Style Selector="Button.projectRemove">
+        <!-- 项目行的操作按钮（用右侧版本打开 / 移除）：hover 时才出现，始终占位避免行跳动 -->
+        <Style Selector="Button.projectRemove, Button.projectUse">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
-        <Style Selector="ListBoxItem:pointerover Button.projectRemove">
+        <Style Selector="ListBoxItem:pointerover Button.projectRemove, ListBoxItem:pointerover Button.projectUse">
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>

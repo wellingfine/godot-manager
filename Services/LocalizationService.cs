@@ -195,6 +195,7 @@ public sealed class LocalizationService : ObservableObject
     public string ProjectOpen => T(nameof(ProjectOpen));
     public string ProjectRemove => T(nameof(ProjectRemove));
     public string ProjectOpenTooltip => T(nameof(ProjectOpenTooltip));
+    public string ProjectUseSelectedVersionTooltip => T(nameof(ProjectUseSelectedVersionTooltip));
     public string ProjectNoProjects => T(nameof(ProjectNoProjects));
     public string ProjectCount => T(nameof(ProjectCount));
     public string ProjectFolderTitle => T(nameof(ProjectFolderTitle));
@@ -407,11 +408,12 @@ public sealed class LocalizationService : ObservableObject
         ["StatusBuildCleanupLinks"] = "正在清理模块链接…",
         ["ProjectViewLabel"] = "项目管理",
         ["ProjectTitle"] = "我的项目",
-        ["ProjectHint"] = "添加含有 project.godot 的目录（也可以直接把文件夹拖进来），双击项目即可用右侧选中的已安装版本打开编辑器。",
+        ["ProjectHint"] = "添加含有 project.godot 的目录（也可以直接把文件夹拖进来）；双击项目用已绑定的版本打开，点行尾 ▶ 用右侧选中的版本打开并改绑。",
         ["ProjectAdd"] = "添加项目目录",
         ["ProjectOpen"] = "打开项目",
         ["ProjectRemove"] = "移除",
         ["ProjectOpenTooltip"] = "双击用选中的版本打开项目",
+        ["ProjectUseSelectedVersionTooltip"] = "用右侧选中的版本打开（并记住该版本）",
         ["ProjectNoProjects"] = "还没有添加项目。点击「添加项目目录」选择一个 Godot 项目文件夹。",
         ["ProjectCount"] = "{0} 个项目",
         ["ProjectFolderTitle"] = "选择 Godot 项目目录",
@@ -425,12 +427,14 @@ public sealed class LocalizationService : ObservableObject
         ["StatusProjectRemoved"] = "已移除项目：{0}。",
         ["StatusProjectOpened"] = "已用 {0} 打开项目 {1}。",
         ["StatusProjectOpenFailed"] = "打开项目失败：{0}",
-        ["StatusProjectNeedVersion"] = "请先在右侧选中一个已安装版本，或设置一个直达版本，才能添加项目目录。",
         ["StatusProjectFocused"] = "项目「{0}」已打开，已切换到它的窗口。",
         ["StatusProjectFocusFailed"] = "项目「{0}」正在打开，窗口尚未就绪，稍后再双击切换。",
         ["ProjectDetectedVersion"] = "项目版本：{0}",
         ["StatusProjectAutoMatched"] = "（已自动匹配到 {0}）",
-        ["StatusProjectNeedVersion"] = "没有匹配到已安装版本，请先在右侧选中或设置一个直达版本。"
+        ["StatusProjectNeedVersion"] = "没有匹配到已安装版本，请先在右侧选中或设置一个直达版本。",
+        ["StatusProjectNeedSelected"] = "请先在右侧「已安装」列表中选中一个版本。",
+        ["StatusProjectVersionOpened"] = "已指定并打开：项目「{0}」使用 {1}。",
+        ["StatusProjectVersionBoundOpen"] = "已将项目「{0}」的打开版本指定为 {1}；当前编辑器正在运行，关闭后重新打开即可生效。"
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -492,7 +496,7 @@ public sealed class LocalizationService : ObservableObject
         ["AboutTitle"] = "About",
         ["AboutLabel"] = "About this app",
         ["AboutAuthor"] = "Author",
-        ["AboutProject"] = "Project",
+        ["AboutProject"] = "Project URL",
         ["AboutDescription"] = "A Godot version manager built with Avalonia and .NET 10 to download, manage and launch Godot releases.",
         ["StatusLoading"] = "Fetching releases from godotengine.org…",
         ["StatusCached"] = "Loaded {0} releases from local cache (cached at {1:yyyy-MM-dd HH:mm}).",
@@ -543,17 +547,17 @@ public sealed class LocalizationService : ObservableObject
         ["BuildCheckToolchain"] = "Re-detect",
         ["BuildSourceLabel"] = "Godot source folder (needs SConstruct)",
         ["BuildBrowseSource"] = "Browse…",
-        ["BuildVersionLabel"] = "Engine version tag (for the name sample)",
+        ["BuildVersionLabel"] = "Engine version tag (used to generate the naming example)",
         ["BuildCustomTagHint"] = "Or enter a tag manually, e.g. 4.4.1-stable (leave empty to use the selection above)",
         ["BuildNameLabel"] = "Version number (custom)",
-        ["BuildNameHint"] = "e.g. 4.8.0-custom or 4.8.0-rc.2; numeric part must match source version.py, suffix drives GODOT_VERSION_STATUS",
-        ["BuildVersionImpactHint"] = "This version affects three things: 1) generated NuGet package versions (Godot.NET.Sdk / GodotSharp), so the game csproj must request the same version; 2) GODOT_VERSION_STATUS passed to SCons, changing engine and export template version strings; 3) install folder and exe name, e.g. Godot_v4.8.0-rc.2_mono_win64.exe. The numeric part must match version.py.",
+        ["BuildNameHint"] = "e.g. 4.8.0-custom or 4.8.0-rc.2; the numeric part must match the source version.py, and the suffix is used for GODOT_VERSION_STATUS",
+        ["BuildVersionImpactHint"] = "This version affects three things: 1) generated NuGet package versions (Godot.NET.Sdk / GodotSharp, etc.), so the game csproj must use the same version; 2) passed to SCons as GODOT_VERSION_STATUS, affecting the engine and export template version strings; 3) determines the install folder and exe name, e.g. Godot_v4.8.0-rc.2_mono_win64.exe. The numeric part must match the source version.py.",
         ["BuildVersionImpactTitle"] = "This version affects three things:",
-        ["BuildVersionImpact1"] = "Generated NuGet package versions (Godot.NET.Sdk / GodotSharp); the game csproj must request the same version.",
-        ["BuildVersionImpact2"] = "GODOT_VERSION_STATUS passed to SCons, changing engine and export template version strings.",
-        ["BuildVersionImpact3"] = "Install folder and exe name, e.g. Godot_v4.8.0-rc.2_mono_win64.exe. The numeric part must match version.py.",
+        ["BuildVersionImpact1"] = "Generated NuGet package versions (Godot.NET.Sdk / GodotSharp, etc.); the game csproj must use the same version.",
+        ["BuildVersionImpact2"] = "Passed to SCons as GODOT_VERSION_STATUS, affecting the engine and export template version strings.",
+        ["BuildVersionImpact3"] = "Determines the install folder and exe name, e.g. Godot_v4.8.0-rc.2_mono_win64.exe. The numeric part must match the source version.py.",
         ["BuildNamePromptTitle"] = "Name this source build",
-        ["BuildNamePromptMessage"] = "Enter a version name (sample: 4.8.custom.stable):",
+        ["BuildNamePromptMessage"] = "Enter a version name (e.g. 4.8.custom.stable):",
         ["BuildConfigTitle"] = "Build configuration",
         ["BuildStepSourceTitle"] = "01. Source folder",
         ["BuildSourcePathLabel"] = "Godot source path",
@@ -572,7 +576,7 @@ public sealed class LocalizationService : ObservableObject
         ["BuildOutputBrowse"] = "Change folder",
         ["BuildModuleCount"] = "{0} modules",
         ["BuildModuleReady"] = "Ready",
-        ["BuildModuleInvalid"] = "Incomplete",
+        ["BuildModuleInvalid"] = "Missing config",
         ["BuildProgressTitle"] = "Build progress",
         ["BuildProgressBadge"] = "Building",
         ["BuildProgressStage"] = "Current stage:",
@@ -596,7 +600,7 @@ public sealed class LocalizationService : ObservableObject
         ["BuildLogTitle"] = "Build log",
         ["TypeSourceBuild"] = "Source-built",
         ["ToolFound"] = "{0} · ready",
-        ["ToolMissing"] = "not found",
+        ["ToolMissing"] = "Not found",
         ["ModuleStatusValid"] = "Ready (config.py / SCsub)",
         ["ModuleStatusInvalid"] = "Missing: {0}",
         ["BuildLogAt"] = "Log: {0}",
@@ -626,11 +630,12 @@ public sealed class LocalizationService : ObservableObject
         ["StatusBuildCleanupLinks"] = "Cleaning up module links…",
         ["ProjectViewLabel"] = "Projects",
         ["ProjectTitle"] = "My Projects",
-        ["ProjectHint"] = "Add folders containing project.godot (or drag folders onto this panel); double-click a project to open the editor with the installed version selected on the right.",
+        ["ProjectHint"] = "Add folders containing project.godot (or drag folders onto this panel); double-click a project to open it with its bound version, or click ▶ on a row to open and bind the version selected on the right.",
         ["ProjectAdd"] = "Add project folder",
         ["ProjectOpen"] = "Open project",
         ["ProjectRemove"] = "Remove",
         ["ProjectOpenTooltip"] = "Double-click to open with the selected version",
+        ["ProjectUseSelectedVersionTooltip"] = "Open with the version selected on the right (and remember it)",
         ["ProjectNoProjects"] = "No projects yet. Click \"Add project folder\" to pick a Godot project folder.",
         ["ProjectCount"] = "{0} projects",
         ["ProjectFolderTitle"] = "Select a Godot project folder",
@@ -644,11 +649,13 @@ public sealed class LocalizationService : ObservableObject
         ["StatusProjectRemoved"] = "Removed project: {0}.",
         ["StatusProjectOpened"] = "Opened project {1} with {0}.",
         ["StatusProjectOpenFailed"] = "Failed to open project: {0}",
-        ["StatusProjectNeedVersion"] = "Select an installed version on the right or set a direct version before adding a project folder.",
         ["StatusProjectFocused"] = "Project \"{0}\" is already open; switched to its window.",
         ["StatusProjectFocusFailed"] = "Project \"{0}\" is opening; its window is not ready yet. Double-click again shortly.",
         ["ProjectDetectedVersion"] = "Project version: {0}",
         ["StatusProjectAutoMatched"] = " (auto-matched to {0})",
-        ["StatusProjectNeedVersion"] = "No installed version matched. Select one on the right or set a direct version first."
+        ["StatusProjectNeedVersion"] = "No matching installed version found. Select one on the right or set a direct version first.",
+        ["StatusProjectNeedSelected"] = "Select an installed version on the right first.",
+        ["StatusProjectVersionOpened"] = "Bound and opened project \"{0}\" with {1}.",
+        ["StatusProjectVersionBoundOpen"] = "Bound project \"{0}\" to {1}; the editor is still running, close it and reopen to apply."
     };
 }

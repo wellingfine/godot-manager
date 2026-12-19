@@ -33,20 +33,6 @@ public partial class MainWindowViewModel
     public bool HasNoProjects => Projects.Count == 0;
     public string ProjectCountText => L.F("ProjectCount", Projects.Count);
 
-    /// <summary>底部提示：实际打开所选项目时会用的版本。</summary>
-    public string ProjectOpenTargetText
-    {
-        get
-        {
-            var version = SelectedProject is { } project
-                ? ResolveVersionForProject(project)
-                : SelectedInstalled ?? DefaultVersion;
-            return version is null
-                ? L.T("StatusSelectInstalled")
-                : L.F("ProjectOpenTarget", version.DisplayName);
-        }
-    }
-
     [ObservableProperty] private bool _isProjectView;
     [ObservableProperty] private GodotProject? _selectedProject;
 
@@ -60,12 +46,6 @@ public partial class MainWindowViewModel
 
         IsBuildView = false;
     }
-
-    partial void OnSelectedInstalledChanged(InstalledVersion? value) =>
-        OnPropertyChanged(nameof(ProjectOpenTargetText));
-
-    partial void OnSelectedProjectChanged(GodotProject? value) =>
-        OnPropertyChanged(nameof(ProjectOpenTargetText));
 
     /// <summary>从主窗口构造函数调用，恢复上次保存的项目及其绑定版本。</summary>
     private void InitializeProjects()
@@ -195,20 +175,21 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// 打开项目用的版本，优先级：项目文件自动识别并匹配到的版本 → 绑定版本 → 右侧选中 → 直达版本。
+    /// 打开项目用的版本，优先级：项目绑定版本 → 项目文件自动识别并匹配到的版本 → 右侧选中 → 直达版本。
+    /// 添加项目时会把自动匹配结果写入绑定；点行尾按钮改绑后，手动绑定优先于自动识别。
     /// </summary>
     private InstalledVersion? ResolveVersionForProject(GodotProject project)
     {
-        var detected = ProjectVersionService.DetectAndMatch(project.Path, Installed);
-        if (detected is not null)
-        {
-            return detected;
-        }
-
         var bound = FindInstalledById(project.VersionId);
         if (bound is not null)
         {
             return bound;
+        }
+
+        var detected = ProjectVersionService.DetectAndMatch(project.Path, Installed);
+        if (detected is not null)
+        {
+            return detected;
         }
 
         return SelectedInstalled ?? DefaultVersion;
@@ -345,7 +326,53 @@ public partial class MainWindowViewModel
 
     /// <summary>双击项目或点「打开」：已打开则聚焦其窗口，否则用绑定版本启动编辑器。</summary>
     [RelayCommand]
-    private void OpenProject(GodotProject? project)
+    private void OpenProject(GodotProject? project) => OpenProjectCore(project ?? SelectedProject);
+
+    /// <summary>
+    /// 行尾按钮：把项目改绑为右侧当前选中的已安装版本并用它打开编辑器。
+    /// 改绑结果写入 state.json，之后双击也沿用该版本（手动绑定优先于自动识别）。
+    /// </summary>
+    [RelayCommand]
+    private void OpenProjectWithSelectedVersion(GodotProject? project)
+    {
+        var target = project ?? SelectedProject;
+        if (target is null)
+        {
+            return;
+        }
+
+        var version = SelectedInstalled;
+        if (version is null)
+        {
+            Status = L.T("StatusProjectNeedSelected");
+            return;
+        }
+
+        SelectedProject = target;
+        BindProjectVersion(target, version);
+        OpenProjectCore(target, version, announceBound: true);
+    }
+
+    /// <summary>把项目绑定的打开版本改为指定版本并持久化到 state.json。</summary>
+    private void BindProjectVersion(GodotProject project, InstalledVersion version)
+    {
+        project.VersionId = version.Id;
+        var full = ProjectKey(project);
+        var record = _stateService.State.Projects.FirstOrDefault(item =>
+            string.Equals(Path.GetFullPath(item.Path), full, StringComparison.OrdinalIgnoreCase));
+        if (record is null)
+        {
+            record = new ProjectRecord { Path = full };
+            _stateService.State.Projects.Add(record);
+        }
+
+        record.VersionId = version.Id;
+        _stateService.Save();
+        RefreshProjects();
+    }
+
+    private void OpenProjectCore(GodotProject? project, InstalledVersion? explicitVersion = null,
+        bool announceBound = false)
     {
         var targetProject = project ?? SelectedProject;
         if (targetProject is null)
@@ -365,7 +392,9 @@ public partial class MainWindowViewModel
             }
             else if (TryFocusProject(key))
             {
-                Status = L.F("StatusProjectFocused", targetProject.Name);
+                Status = announceBound && explicitVersion is not null
+                    ? L.F("StatusProjectVersionBoundOpen", targetProject.Name, explicitVersion.DisplayName)
+                    : L.F("StatusProjectFocused", targetProject.Name);
                 return;
             }
             else
@@ -382,7 +411,7 @@ public partial class MainWindowViewModel
             return;
         }
 
-        var version = ResolveVersionForProject(targetProject);
+        var version = explicitVersion ?? ResolveVersionForProject(targetProject);
         if (version is null)
         {
             Status = L.T("StatusProjectNeedVersion");
@@ -396,20 +425,50 @@ public partial class MainWindowViewModel
             return;
         }
 
+        if (announceBound)
+        {
+            Status = L.F("StatusProjectVersionOpened", targetProject.Name, version.DisplayName);
+        }
+
+        var launchedAt = DateTime.UtcNow;
         _openProcesses[key] = process;
         targetProject.IsOpen = true;
         process.EnableRaisingEvents = true;
-        process.Exited += (_, _) => _runOnUi(() => ForgetProcess(key, targetProject));
-        Status = L.F("StatusProjectOpened", version.DisplayName, targetProject.Name);
+        process.Exited += (_, _) => _runOnUi(() =>
+        {
+            // 已被新进程替换或项目已移除的旧进程退出，不再影响当前状态。
+            if (!ReferenceEquals(GetTrackedProcess(key), process))
+            {
+                return;
+            }
+
+            // 启动后很快退出说明编辑器没真正打开项目，提示失败；正常退出只恢复列表状态。
+            var quickExit = DateTime.UtcNow - launchedAt < TimeSpan.FromSeconds(2);
+            ForgetProcess(key, targetProject, process);
+            if (quickExit)
+            {
+                Status = L.F("StatusProjectOpenFailed", version.DisplayName);
+            }
+        });
     }
 
+    private Process? GetTrackedProcess(string key) =>
+        _openProcesses.TryGetValue(key, out var process) ? process : null;
+
     /// <summary>进程退出后在 UI 线程清掉运行标记与跟踪记录。</summary>
-    private void ForgetProcess(string key, GodotProject project)
+    private void ForgetProcess(string key, GodotProject project, Process? expected = null)
     {
-        if (_openProcesses.Remove(key, out var process))
+        if (_openProcesses.TryGetValue(key, out var tracked))
         {
-            process.Dispose();
+            if (expected is not null && !ReferenceEquals(tracked, expected))
+            {
+                return;
+            }
+
+            _openProcesses.Remove(key);
+            tracked.Dispose();
         }
+
         project.IsOpen = false;
     }
 }

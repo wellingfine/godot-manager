@@ -538,7 +538,7 @@
                                          DoubleTapped="ProjectList_DoubleTapped">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate DataType="{x:Type models:GodotProject}">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" VerticalAlignment="Center">
                                                 <Panel Grid.Column="0" Width="18" Height="18" Margin="0,0,12,0"
                                                        VerticalAlignment="Center">
                                                     <PathIcon Width="18" Height="18"
@@ -567,8 +567,18 @@
                                                                Foreground="{DynamicResource WarningBrush}"
                                                                IsVisible="{Binding !IsValid}" />
                                                 </StackPanel>
-                                                <Button Grid.Column="2" Classes="icon projectRemove"
-                                                        Width="28" Height="28" Margin="8,0,0,0"
+                                                <Button Grid.Column="2" Classes="icon projectUse" Width="28" Height="28"
+                                                        Margin="8,0,0,0"
+                                                        ToolTip.Tip="{Binding $parent[Window].DataContext.L.ProjectUseSelectedVersionTooltip}"
+                                                        Command="{Binding $parent[Window].DataContext.OpenProjectWithSelectedVersionCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        DoubleTapped="ProjectAction_DoubleTapped">
+                                                    <PathIcon Width="14" Height="14"
+                                                              Foreground="{DynamicResource MutedTextBrush}"
+                                                              Data="M8 5v14l11-7z" />
+                                                </Button>
+                                                <Button Grid.Column="3" Classes="icon projectRemove"
+                                                        Width="28" Height="28" Margin="4,0,0,0"
                                                         ToolTip.Tip="{Binding $parent[Window].DataContext.L.ProjectRemove}"
                                                         Command="{Binding $parent[Window].DataContext.RemoveProjectCommand}"
                                                         CommandParameter="{Binding}"
@@ -705,14 +715,10 @@
                 </Border>
                 <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerBrush}"
                         Padding="16,8,16,10">
-                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
                         <TextBlock Grid.Column="0" Classes="muted" FontSize="12" Text="{Binding Status}"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Margin="16,0,0,0"
-                                   Text="{Binding ProjectOpenTargetText}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                   IsVisible="{Binding IsProjectView}" />
-                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="3"
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="3"
                                     VerticalAlignment="Center" Margin="16,0,0,0">
                             <TextBlock Classes="muted" FontSize="12" Text="{Binding L.SubtitlePrefix}"
                                        VerticalAlignment="Center" />

@@ -85,7 +85,39 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private int _languageIndex;
     [ObservableProperty] private int _deletePolicyIndex;
     [ObservableProperty] private string _installDirectory = string.Empty;
+    private const int StatusBarDisplaySeconds = 30;
+    private int _statusBarVersion;
+
     [ObservableProperty] private string _status = string.Empty;
+
+    partial void OnStatusChanged(string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            RestartStatusBarTimer();
+        }
+    }
+
+    /// <summary>状态文案更新时重新倒计时，30 秒后自动清空。</summary>
+    private void RestartStatusBarTimer()
+    {
+        var version = ++_statusBarVersion;
+        _ = ClearStatusAfterDelayAsync(version);
+    }
+
+    private async Task ClearStatusAfterDelayAsync(int version)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(StatusBarDisplaySeconds));
+        _runOnUi(() =>
+        {
+            if (version != _statusBarVersion)
+            {
+                return;
+            }
+
+            Status = string.Empty;
+        });
+    }
     [ObservableProperty] private bool _hasDownloadFailure;
     [ObservableProperty] private string _downloadFailureReason = string.Empty;
     [ObservableProperty] private string _downloadSourcePageUrl = string.Empty;
@@ -170,7 +202,6 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(DefaultVersionText));
         OnPropertyChanged(nameof(DefaultVersionHint));
         OnPropertyChanged(nameof(ProjectCountText));
-        OnPropertyChanged(nameof(ProjectOpenTargetText));
         RefreshInstalled();
         RefreshProjects();
         Status = L.T("StatusSettingsSaved");
@@ -386,7 +417,6 @@ public partial class MainWindowViewModel : ObservableObject
 
         OnPropertyChanged(nameof(DefaultVersionText));
         OnPropertyChanged(nameof(DefaultVersionHint));
-        OnPropertyChanged(nameof(ProjectOpenTargetText));
         DefaultVersionChanged?.Invoke(this, EventArgs.Empty);
     }
 

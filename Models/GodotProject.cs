@@ -11,13 +11,13 @@ public sealed class GodotProject : ObservableObject
     public string Path { get; set; } = string.Empty;
     public bool IsValid { get; set; }
     public List<string> Issues { get; set; } = new();
-    /// <summary>添加时绑定的已安装版本 Id；打开项目时优先用它，找不到再回退到直达版本。</summary>
+    /// <summary>添加时绑定的已安装版本 Id；打开项目时优先用它，找不到再回退自动识别/右侧选中/直达版本。</summary>
     public string VersionId { get; set; } = string.Empty;
-    /// <summary>标题旁显示的版本：优先项目文件里识别到的 SDK/版本串（如 Godot.NET.Sdk/4.8.0-custom），否则用绑定的已安装版本名。</summary>
+    /// <summary>标题旁显示的版本：优先实际打开用的已安装版本名，没有时回退项目文件里识别到的 SDK/版本串。</summary>
     [JsonIgnore]
-    public string DisplayVersion => !string.IsNullOrEmpty(DetectedVersion)
-        ? DetectedVersion
-        : VersionName;
+    public string DisplayVersion => !string.IsNullOrEmpty(VersionName)
+        ? VersionName
+        : DetectedVersion;
 
     [JsonIgnore]
     public bool HasDisplayVersion => !string.IsNullOrEmpty(DisplayVersion);
