@@ -212,8 +212,42 @@
                                                     <PathIcon Width="13" Height="13"
                                                               VerticalAlignment="Center"
                                                               Foreground="{DynamicResource AccentTextBrush}"
-                                                              ToolTip.Tip="{Binding L.BuildVersionImpactHint}"
-                                                              Data="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+                                                              Data="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z">
+                                                        <ToolTip.Tip>
+                                                            <StackPanel Spacing="6" MaxWidth="420">
+                                                                <TextBlock Text="{Binding L.BuildVersionImpactTitle}"
+                                                                           FontWeight="SemiBold" FontSize="12"
+                                                                           Foreground="{DynamicResource TextBrush}" />
+                                                                <Grid ColumnDefinitions="20,*">
+                                                                    <TextBlock Text="1" FontSize="11"
+                                                                               Foreground="{DynamicResource AccentTextBrush}"
+                                                                               VerticalAlignment="Top" />
+                                                                    <TextBlock Grid.Column="1" FontSize="12"
+                                                                               TextWrapping="Wrap"
+                                                                               Text="{Binding L.BuildVersionImpact1}"
+                                                                               Foreground="{DynamicResource TextBrush}" />
+                                                                </Grid>
+                                                                <Grid ColumnDefinitions="20,*">
+                                                                    <TextBlock Text="2" FontSize="11"
+                                                                               Foreground="{DynamicResource AccentTextBrush}"
+                                                                               VerticalAlignment="Top" />
+                                                                    <TextBlock Grid.Column="1" FontSize="12"
+                                                                               TextWrapping="Wrap"
+                                                                               Text="{Binding L.BuildVersionImpact2}"
+                                                                               Foreground="{DynamicResource TextBrush}" />
+                                                                </Grid>
+                                                                <Grid ColumnDefinitions="20,*">
+                                                                    <TextBlock Text="3" FontSize="11"
+                                                                               Foreground="{DynamicResource AccentTextBrush}"
+                                                                               VerticalAlignment="Top" />
+                                                                    <TextBlock Grid.Column="1" FontSize="12"
+                                                                               TextWrapping="Wrap"
+                                                                               Text="{Binding L.BuildVersionImpact3}"
+                                                                               Foreground="{DynamicResource TextBrush}" />
+                                                                </Grid>
+                                                            </StackPanel>
+                                                        </ToolTip.Tip>
+                                                    </PathIcon>
                                                 </StackPanel>
                                                 <TextBox Text="{Binding BuildVersionName}"
                                                          PlaceholderText="{Binding L.BuildNameHint}" />

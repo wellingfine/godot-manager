@@ -112,6 +112,10 @@ public sealed class LocalizationService : ObservableObject
     public string BuildNameLabel => T(nameof(BuildNameLabel));
     public string BuildNameHint => T(nameof(BuildNameHint));
     public string BuildVersionImpactHint => T(nameof(BuildVersionImpactHint));
+    public string BuildVersionImpactTitle => T(nameof(BuildVersionImpactTitle));
+    public string BuildVersionImpact1 => T(nameof(BuildVersionImpact1));
+    public string BuildVersionImpact2 => T(nameof(BuildVersionImpact2));
+    public string BuildVersionImpact3 => T(nameof(BuildVersionImpact3));
     public string BuildNamePromptTitle => T(nameof(BuildNamePromptTitle));
     public string BuildNamePromptMessage => T(nameof(BuildNamePromptMessage));
     public string BuildConfigTitle => T(nameof(BuildConfigTitle));
@@ -325,6 +329,10 @@ public sealed class LocalizationService : ObservableObject
         ["BuildNameLabel"] = "版本号（custom）",
         ["BuildNameHint"] = "示例：4.8.0-custom 或 4.8.0-rc.2；前段须与源码 version.py 一致，后缀用于 GODOT_VERSION_STATUS",
         ["BuildVersionImpactHint"] = "这个版本号会影响三件事：1. 生成的 NuGet 包版本（Godot.NET.Sdk / GodotSharp 等），游戏项目的 csproj 必须使用相同版本；2. 作为 GODOT_VERSION_STATUS 传给 SCons，影响引擎与导出模板的版本字符串；3. 决定安装目录和 exe 名称，例如 Godot_v4.8.0-rc.2_mono_win64.exe。数字部分必须与源码 version.py 一致。",
+        ["BuildVersionImpactTitle"] = "这个版本号会影响三件事：",
+        ["BuildVersionImpact1"] = "生成的 NuGet 包版本（Godot.NET.Sdk / GodotSharp 等），游戏项目的 csproj 必须使用相同版本。",
+        ["BuildVersionImpact2"] = "作为 GODOT_VERSION_STATUS 传给 SCons，影响引擎与导出模板的版本字符串。",
+        ["BuildVersionImpact3"] = "决定安装目录和 exe 名称，例如 Godot_v4.8.0-rc.2_mono_win64.exe。数字部分必须与源码 version.py 一致。",
         ["BuildNamePromptTitle"] = "命名自编译版本",
         ["BuildNamePromptMessage"] = "输入版本名称（示例：4.8.custom.stable）：",
         ["BuildConfigTitle"] = "源码编译配置",
@@ -540,6 +548,10 @@ public sealed class LocalizationService : ObservableObject
         ["BuildNameLabel"] = "Version number (custom)",
         ["BuildNameHint"] = "e.g. 4.8.0-custom or 4.8.0-rc.2; numeric part must match source version.py, suffix drives GODOT_VERSION_STATUS",
         ["BuildVersionImpactHint"] = "This version affects three things: 1) generated NuGet package versions (Godot.NET.Sdk / GodotSharp), so the game csproj must request the same version; 2) GODOT_VERSION_STATUS passed to SCons, changing engine and export template version strings; 3) install folder and exe name, e.g. Godot_v4.8.0-rc.2_mono_win64.exe. The numeric part must match version.py.",
+        ["BuildVersionImpactTitle"] = "This version affects three things:",
+        ["BuildVersionImpact1"] = "Generated NuGet package versions (Godot.NET.Sdk / GodotSharp); the game csproj must request the same version.",
+        ["BuildVersionImpact2"] = "GODOT_VERSION_STATUS passed to SCons, changing engine and export template version strings.",
+        ["BuildVersionImpact3"] = "Install folder and exe name, e.g. Godot_v4.8.0-rc.2_mono_win64.exe. The numeric part must match version.py.",
         ["BuildNamePromptTitle"] = "Name this source build",
         ["BuildNamePromptMessage"] = "Enter a version name (sample: 4.8.custom.stable):",
         ["BuildConfigTitle"] = "Build configuration",
