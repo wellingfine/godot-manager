@@ -115,6 +115,7 @@ ViewModel 命令（`[RelayCommand]` 生成）：`LoadReleasesCommand`（启动�
 | `Language` | string | 界面语言 `zh` / `en`，默认 `zh`；切换立即生效 |
 | `UseMono` | bool | 主界面「.NET 版」勾选状态，默认 `true` |
 | `SelectedMajor` | int? | 主版本分段 选中项（`null` = 全部），随启动恢复 |
+| `MainTab` | string | 主窗口顶部当前标签：`versions`（可用版本，默认）/ `projects`（项目管理）/ `build`（源码编译），切换时立即写入，启动时恢复 |
 | `DeleteArchiveAfterInstall` | bool | 安装包策略：`false` = 保留 30 天（默认），`true` = 安装完成后立即删除 |
 | `ShowTrayIcon` | bool | 是否显示系统托盘图标，默认 `true`；取消勾选后关闭主窗口直接退出程序 |
 | `TempFileRetentionDays` | int | 安装包保留天数，默认 `30` |

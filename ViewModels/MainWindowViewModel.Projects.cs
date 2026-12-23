@@ -41,10 +41,12 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsVersionListView));
         if (!value)
         {
+            SaveMainTab();
             return;
         }
 
         IsBuildView = false;
+        SaveMainTab();
     }
 
     /// <summary>从主窗口构造函数调用，恢复上次保存的项目及其绑定版本。</summary>

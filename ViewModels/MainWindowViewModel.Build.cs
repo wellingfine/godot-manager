@@ -47,6 +47,7 @@ public partial class MainWindowViewModel
 
             IsBuildView = false;
             IsProjectView = false;
+            SaveMainTab();
         }
     }
 
@@ -252,10 +253,12 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsVersionListView));
         if (!value)
         {
+            SaveMainTab();
             return;
         }
 
         IsProjectView = false;
+        SaveMainTab();
         if (ToolchainItems.Count == 0)
         {
             _ = CheckToolchainAsync();

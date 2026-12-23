@@ -188,8 +188,38 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshInstalled();
         InitializeBuild();
         InitializeProjects();
+        RestoreMainTab();
 
         _ = LoadReleasesCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>启动时回到上次关闭前所在的顶部标签；值缺失或无法识别时保持默认的可用版本页。</summary>
+    private void RestoreMainTab()
+    {
+        switch (_stateService.State.MainTab)
+        {
+            case AppState.TabProjects:
+                IsProjectView = true;
+                break;
+            case AppState.TabBuild:
+                IsBuildView = true;
+                break;
+        }
+    }
+
+    /// <summary>三个视图标志任一变化后调用，把当前所在的标签写入 state.json。</summary>
+    private void SaveMainTab()
+    {
+        var tab = IsBuildView ? AppState.TabBuild
+            : IsProjectView ? AppState.TabProjects
+            : AppState.TabVersions;
+        if (_stateService.State.MainTab == tab)
+        {
+            return;
+        }
+
+        _stateService.State.MainTab = tab;
+        _stateService.Save();
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

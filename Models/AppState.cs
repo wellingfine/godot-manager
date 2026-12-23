@@ -16,6 +16,11 @@ public sealed class AppState
     public string Theme { get; set; } = "light";
     public bool UseMono { get; set; } = true;
     public int? SelectedMajor { get; set; }
+    public const string TabVersions = "versions";
+    public const string TabProjects = "projects";
+    public const string TabBuild = "build";
+    /// <summary>主窗口顶部当前所在的标签（可用版本 / 项目管理 / 源码编译），随启动恢复。</summary>
+    public string MainTab { get; set; } = TabVersions;
     public bool DeleteArchiveAfterInstall { get; set; }
     /// <summary>是否显示系统托盘图标；关闭后窗口关闭即退出程序。</summary>
     public bool ShowTrayIcon { get; set; } = true;
